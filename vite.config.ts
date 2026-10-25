@@ -1,3 +1,4 @@
+// 前端开发服务器与生产构建配置；开发端口与 Tauri devUrl 配套。
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // @ts-expect-error type error without @types/node package
