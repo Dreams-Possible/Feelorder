@@ -1,8 +1,10 @@
+import ui from '../resources/editor-ui.json';
+import { text } from '../resources/messages';
 // 非模态浮窗：每次挂载重新测量可用区域，位置和尺寸仅在本次打开期间有效。
 import { useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 
 // 浮窗几何参数统一管理，实际尺寸始终受当前工作区约束。
-const geometry = { preferredWidth: 360, preferredHeight: 560, minWidth: 240, minHeight: 160, gap: 12 };
+const geometry = ui.propertyWindow;
 type Rect = { x: number; y: number; width: number; height: number };
 type Bounds = { left: number; top: number; right: number; bottom: number };
 export function PropertyWindow({ children, close }: { children: ReactNode; close: () => void }) {
@@ -64,12 +66,12 @@ export function PropertyWindow({ children, close }: { children: ReactNode; close
     gesture.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
-  return <section ref={element} className="property-window" role="dialog" aria-label="详细设置"
+  return <section ref={element} className="property-window" role="dialog" aria-label={text('message065')}
     style={rect ? { left: rect.x, top: rect.y, width: rect.width, height: rect.height } : { visibility: 'hidden' }}>
     <div className="property-window-title" onPointerDown={e => begin(e, 'move')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
-      <strong>详细设置</strong><button aria-label="关闭详细设置" onClick={close}>×</button>
+      <strong>{text('message065')}</strong><button aria-label={text('message066')} onClick={close}>×</button>
     </div><div className="property-window-content">{children}</div>
-    <button className="property-window-resize" aria-label="调整浮窗大小" title="拖动调整大小，方向键微调"
+    <button className="property-window-resize" aria-label={text('message067')} title={text('message068')}
       onPointerDown={e => begin(e, 'resize')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onKeyDown={e => {
         if (!rect || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;

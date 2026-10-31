@@ -1,0 +1,84 @@
+{
+  "values": {
+    "theme": "system",
+    "resizeStyle": "edges"
+  },
+  "defaults": {
+    "theme": "system",
+    "resizeStyle": "edges"
+  },
+  "sections": [
+    {
+      "id": "appearance",
+      "label": "外观",
+      "settings": [
+        {
+          "key": "theme",
+          "label": "主题",
+          "options": [
+            {
+              "value": "system",
+              "label": "跟随系统"
+            },
+            {
+              "value": "light",
+              "label": "浅色 · 白天"
+            },
+            {
+              "value": "dark",
+              "label": "深色 · 夜间"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "display",
+      "label": "UI 显示",
+      "settings": [
+        {
+          "key": "resizeStyle",
+          "label": "模块缩放提示",
+          "options": [
+            {
+              "value": "edges",
+              "label": "加粗边缘线"
+            },
+            {
+              "value": "handles",
+              "label": "控制点"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sidebar": [
+    {
+      "id": "search",
+      "label": "搜索模块",
+      "icon": "search",
+      "placement": "top"
+    },
+    {
+      "id": "settings",
+      "label": "系统设置",
+      "icon": "settings",
+      "placement": "bottom"
+    }
+  ],
+  "labels": {
+    "defaultSuffix": "（默认）",
+    "reset": "恢复全部默认设置"
+  },
+  "document": {
+    "extension": "feelorder",
+    "filterName": "Feelorder 文档",
+    "example": "adder.feelorder"
+  },
+  "dialogs": {
+    "discard": "当前文档有未保存修改。确定放弃这些修改吗？",
+    "title": "Feelorder",
+    "errorTitle": "无法完成操作"
+  }
+}

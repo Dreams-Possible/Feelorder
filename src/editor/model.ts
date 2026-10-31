@@ -17,6 +17,12 @@ export interface ContractDocument { modules: Module[]; connections: Connection[]
 
 // 所有新对象统一分配身份；显示名称与对象身份独立。
 const assigned = new Set<string>();
+// 文件载入时登记已有身份，后续随机分配也检查文档中的标识。
+export function registerIdentities(document: ContractDocument): ContractDocument {
+  for (const item of [...document.modules, ...document.connections, ...document.types]) assigned.add(item.id);
+  for (const module of document.modules) for (const port of [...module.inputs, ...module.outputs]) assigned.add(port.id);
+  return document;
+}
 // 生成随机身份并检查本次会话分配过的 ID，重复时重新生成。
 export function newId(): string {
   let id: string;
@@ -29,6 +35,6 @@ export function createPort(name: string, typeId: string): Port {
   return { id: newId(), name, typeId, color: '', comment: '', extensions: {} };
 }
 // 新增普通模块，用户通过属性面板定义名称和接口。
-export function createModule(): Module {
-  return { id: newId(), name: "新模块", comment: "", inputs: [], outputs: [], extensions: {} };
+export function createModule(name: string): Module {
+  return { id: newId(), name, comment: "", inputs: [], outputs: [], extensions: {} };
 }

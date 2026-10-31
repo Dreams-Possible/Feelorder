@@ -1,0 +1,43 @@
+{
+  "node": {
+    "minWidth": 220,
+    "titlePadding": 48,
+    "portsPadding": 80,
+    "headerHeight": 76,
+    "rowHeight": 40,
+    "wideChar": 14,
+    "narrowChar": 8
+  },
+  "propertyWindow": {
+    "preferredWidth": 360,
+    "preferredHeight": 560,
+    "minWidth": 240,
+    "minHeight": 160,
+    "gap": 12
+  },
+  "sidebar": {
+    "width": 260,
+    "minWidth": 180,
+    "maxWidth": 480,
+    "canvasReserve": 400,
+    "step": 20
+  },
+  "canvas": {
+    "fitPadding": 0.18,
+    "searchPadding": 0.8,
+    "minZoom": 0.25,
+    "maxZoom": 2,
+    "gridGap": 24,
+    "gridSize": 1,
+    "connectionRadius": 32
+  },
+  "defaultPortColor": "#9ca3af",
+  "settingsPollMs": 1000,
+  "product": {
+    "name": "Feelorder",
+    "mark": "F"
+  },
+  "port": {
+    "hitPadding": 8
+  }
+}

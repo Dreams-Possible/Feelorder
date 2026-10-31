@@ -1,5 +1,7 @@
+import ui from './resources/editor-ui.json';
+import { text } from './resources/messages';
 // 编辑器入口：协调文档编辑、画布交互与属性面板。
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import { ReactFlow, Background, Controls, MiniMap, useUpdateNodeInternals, ReactFlowProvider, type Connection as FlowConnection, type Edge, type NodeChange } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { ContractNode, type ContractNodeType } from './editor/ContractNode';
@@ -7,27 +9,59 @@ import { SearchSidebar } from './editor/SearchSidebar';
 import { useReactFlow } from '@xyflow/react';
 import { PropertyWindow } from './editor/PropertyWindow';
 import { Properties } from './editor/Properties';
-import { createModule, createPort, newId, type ContractDocument, type Module } from './editor/model';
+import { createModule, createPort, newId, registerIdentities, type ContractDocument, type Module } from './editor/model';
 import './theme/themes.css';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
 import './App.css';
-import { createExample } from './demo/adderDocument';
+import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { SettingsProvider } from './settings/SettingsProvider';
 import { nodeGeometry } from './editor/nodeGeometry';
 import { DisplaySettingsProvider } from './settings/DisplaySettings';
 
 const nodeTypes = { contract: ContractNode };
-const fitViewOptions = { padding: 0.18 };
+const fitViewOptions = { padding: ui.canvas.fitPadding };
 const deleteKeys = ['Backspace', 'Delete'];
 
 // 管理文档与选择状态，并将文档投影为画布和属性面板。
-function Editor({ initialDocument }: { initialDocument: ContractDocument }) {
+function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose, externalBusy }: { initialDocument: ContractDocument; initialPath: string | null; initialWarnings: string[]; onOpen: (example: boolean) => void; onClose: () => void; externalBusy: boolean }) {
   const { resolved } = useTheme();
-  const [document, setDocument] = useState<ContractDocument>(initialDocument);
+  const [document, setDocument] = useState<ContractDocument>(() => registerIdentities(initialDocument));
   const [selectedId, setSelectedId] = useState<string | null>(() => null);
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
-  const [notice, setNotice] = useState('拖动端口建立连接，点击模块编辑属性。');
+  // 选择事件也会由拖动触发；只有显式点击才指定浮窗编辑目标。
+  const [editingTarget, setEditingTarget] = useState<{ kind: 'module' | 'edge'; id: string } | null>(null);
+  const [notice, setNotice] = useState(initialWarnings.length ? initialWarnings.join('；') : text('message001'));
   const [dirty, setDirty] = useState(false);
-  const { fitView } = useReactFlow();
+  const [path, setPath] = useState(initialPath);
+  const [localBusy, setBusy] = useState(false);
+  const busy = localBusy || externalBusy;
+  const busyRef = useRef(busy); busyRef.current = busy;
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
+  // 操作期间禁用编辑，保存成功后才能清除脏标记。
+  async function save(saveAs = false) {
+    setBusy(true);
+    try {
+      const saved = await invoke<{path:string; warnings:string[]} | null>('document_save', {document, saveAs});
+      if (saved) {setPath(saved.path);setDirty(false);setNotice([text('message002'), ...saved.warnings].join('；'));}
+    } catch(e) { await reportError(e); } finally {setBusy(false);}
+  }
+  async function leave(action: () => void) {
+    if (!dirtyRef.current || await invoke<boolean>('confirm_discard')) action();
+  }
+  // 关闭原生窗口前确认当前未保存内容；清理异步注册避免重复监听。
+  useEffect(() => {
+    let disposed = false;
+    let off: (()=>void) | undefined;
+    void getCurrentWindow().onCloseRequested(async event => {
+      event.preventDefault();
+      if (busyRef.current) return;
+      if (!dirtyRef.current || await invoke<boolean>('confirm_discard')) await getCurrentWindow().destroy();
+    }).then(unlisten => {if(disposed) unlisten();else off=unlisten;});
+    return () => {disposed=true;off?.();};
+  },[]);
+  const { fitView, screenToFlowPosition } = useReactFlow();
   // React Flow 的运行时测量数据必须在受控更新间保留，不写入文档布局。
   const [nodeRuntime, setNodeRuntime] = useState<Record<string, { measured?: { width: number; height: number }; dragging?: boolean; width?: number; height?: number }>>({});
   const updateNodeInternals = useUpdateNodeInternals();
@@ -55,7 +89,7 @@ function Editor({ initialDocument }: { initialDocument: ContractDocument }) {
     const input = document.modules.find(m => m.id === c.to.moduleId)?.inputs.find(p => p.id === c.to.portId);
     const valid = !!out && !!input && out.typeId === input.typeId;
     return { id: c.id, source: c.from.moduleId, target: c.to.moduleId, sourceHandle: c.from.portId, targetHandle: c.to.portId,
-      selected: selectedEdge === c.id, type: 'default', label: valid ? undefined : '类型不匹配',
+      selected: selectedEdge === c.id, type: 'default', label: valid ? undefined : text('message003'),
       style: { stroke: valid ? 'var(--edge)' : 'var(--warning)', strokeWidth: selectedEdge === c.id ? 3 : 2 },
       labelStyle: { fill: 'var(--warning)' }, labelBgStyle: { fill: 'var(--panel)' } };
   }), [document.connections, document.modules, selectedEdge]);
@@ -72,7 +106,7 @@ function Editor({ initialDocument }: { initialDocument: ContractDocument }) {
     if (!canConnect(c) || !c.sourceHandle || !c.targetHandle) return;
     const connection = { id: newId(), from: { moduleId: c.source, portId: c.sourceHandle }, to: { moduleId: c.target, portId: c.targetHandle }, comment: '' };
     change(doc => ({ ...doc, connections: [...doc.connections, connection] }));
-    setNotice('已建立连接。');
+    setNotice(text('message004'));
   }
   // 接收 React Flow 的测量、拖动和选择事件；测量结果仅留在界面状态。
   const onNodesChange = useCallback((changes: NodeChange<ContractNodeType>[]) => {
@@ -119,66 +153,94 @@ function Editor({ initialDocument }: { initialDocument: ContractDocument }) {
   }
   // 创建通用模块并安排初始位置，业务内容由用户填写。
   function addModule() {
-    const module = createModule();
-    change(doc => ({ ...doc, modules: [...doc.modules, module], layout: [...doc.layout, { moduleId: module.id, position: { x: 390 + (doc.modules.length - 3) * 30, y: 410 + (doc.modules.length - 3) * 30 } }] }));
-    setSelectedId(module.id); setSelectedEdge(null); setNotice('已添加模块，可在浮窗中定义名称和端口。');
+    const module = createModule(text('message005'));
+    change(doc => ({ ...doc, modules: [...doc.modules, module], layout: [...doc.layout, { moduleId: module.id, position: screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) }] }));
+    setSelectedId(module.id); setSelectedEdge(null); setEditingTarget({ kind: 'module', id: module.id }); setNotice(text('message006'));
   }
   // 删除模块时一并移除当前文档中关联的布局和连接。
   function removeModules(ids: string[]) {
     change(doc => ({ ...doc, modules: doc.modules.filter(m => !ids.includes(m.id)), layout: doc.layout.filter(l => !ids.includes(l.moduleId)), connections: doc.connections.filter(c => !ids.includes(c.from.moduleId) && !ids.includes(c.to.moduleId)) }));
-    setSelectedId(null); setNotice('已删除模块及其连接。');
+    setSelectedId(null); setNotice(text('message007'));
   }
   // 新增端口后通知画布重新测量连接点。
   function addPort(direction: 'inputs' | 'outputs') {
     if (!selected) return;
-    const port = createPort(direction === 'inputs' ? 'input' : 'output', document.types[0]?.id ?? "");
+    // 操作层也检查类型，防止绕过按钮或过期状态生成不可保存的引用。
+    const type = document.types[0];
+    if (!type) { setNotice(text('noTypesForPort')); return; }
+    const port = createPort(direction === 'inputs' ? 'input' : 'output', type.id);
     update({ ...selected, [direction]: [...selected[direction], port] });
     requestAnimationFrame(() => updateNodeInternals(selected.id));
   }
   // 删除端口及其关联连线，并重新测量剩余连接点。
   function removePort(id: string) {
     if (!selected) return;
-    change(doc => ({ ...doc, modules: doc.modules.map(m => m.id === selected.id ? { ...m, inputs: m.inputs.filter(p => p.id !== id), outputs: m.outputs.filter(p => p.id !== id) } : m), connections: doc.connections.filter(c => c.from.portId !== id && c.to.portId !== id) }));
+    change(doc => ({ ...doc, modules: doc.modules.map(m => m.id === selected.id ? { ...m, inputs: m.inputs.filter(p => p.id !== id), outputs: m.outputs.filter(p => p.id !== id) } : m), connections: doc.connections.filter(c => !(c.from.moduleId === selected.id && c.from.portId === id) && !(c.to.moduleId === selected.id && c.to.portId === id)) }));
     requestAnimationFrame(() => updateNodeInternals(selected.id));
   }
   // 页面由工具栏、模块导航、画布、属性区域和状态栏组成。
   return <div className="editor">
     <header className="app-header">
-      <div className="brand"><span className="brand-mark">F</span>Feelorder</div>
-      <div className="document-title">契约文档 <span className={dirty ? 'dirty-dot' : 'clean-dot'} /> <span className="draft-label">内存草稿</span></div>
-      <button className="primary-button" onClick={addModule}>＋ 添加模块</button>
+      <div className="brand"><span className="brand-mark">{ui.product.mark}</span>{ui.product.name}</div>
+      <div className="document-title" title={path ?? ''}>{path?.split(/[\\/]/).pop() ?? text('message008')} <span className={dirty ? 'dirty-dot' : 'clean-dot'} /></div>
+      <button disabled={busy} onClick={() => void leave(() => onOpen(false))}>{text('message009')}</button>
+      <button disabled={busy} onClick={() => void save()}>{text('message010')}</button>
+      <button disabled={busy} onClick={() => void save(true)}>{text('message011')}</button>
+      <button disabled={busy} onClick={() => void leave(onClose)}>{text('message012')}</button>
+      <button className="primary-button" disabled={busy} onClick={addModule}>{text('message013')}</button>
     </header>
-    <div className="workspace">
-      {/* 搜索结果定位并选中画布模块，属性浮窗始终跟随画布选择。 */}
-      <SearchSidebar modules={document.modules} select={id => { setSelectedId(id); setSelectedEdge(null); void fitView({ nodes: [{ id }], padding: 0.8, maxZoom: 1 }); }} />
+    <div className="workspace" inert={busy}>
+      {/* 点击搜索结果时定位模块并打开属性；拖动产生的选择事件不打开浮窗。 */}
+      <SearchSidebar modules={document.modules} select={id => { setSelectedId(id); setSelectedEdge(null); setEditingTarget({ kind: 'module', id }); void fitView({ nodes: [{ id }], padding: ui.canvas.searchPadding, maxZoom: 1 }); }} />
       <main className="canvas-region">
-        <div className="canvas-heading"><div><h1>契约图</h1><span>模块接口与连接关系</span></div><span className="view-label">设计视图</span></div>
+        <div className="canvas-heading"><div><h1>{text('message014')}</h1><span>{text('message015')}</span></div><span className="view-label">{text('message016')}</span></div>
+        {/* 重复点击当前编辑模块关闭浮窗，点击其他模块切换编辑目标。 */}
         <ReactFlow<ContractNodeType> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
-          onNodeClick={(_, node) => { setSelectedId(node.id); setSelectedEdge(null); }}
-          onEdgeClick={(_, edge) => { setSelectedEdge(edge.id); setSelectedId(null); }}
-          onPaneClick={() => { setSelectedId(null); setSelectedEdge(null); }}
-          onConnect={connect} isValidConnection={canConnect}
-          onConnectEnd={(_, state) => { if (!state.isValid) setNotice('连接未建立：请连接输出与输入，并确保数据类型相同。'); }}
+          onNodeClick={(_, node) => { setSelectedId(node.id); setSelectedEdge(null); setEditingTarget(current => current?.kind === 'module' && current.id === node.id ? null : { kind: 'module', id: node.id }); }}
+          onNodeDragStart={() => setEditingTarget(null)}
+          onEdgeClick={(_, edge) => { setSelectedEdge(edge.id); setSelectedId(null); setEditingTarget({ kind: 'edge', id: edge.id }); }}
+          onPaneClick={() => { setSelectedId(null); setSelectedEdge(null); setEditingTarget(null); }}
+          onConnect={connect} isValidConnection={canConnect} connectionRadius={ui.canvas.connectionRadius}
+          onConnectEnd={(_, state) => { if (!state.isValid) setNotice(text('message017')); }}
           onNodesDelete={nodes => removeModules(nodes.map(n => n.id))}
           onEdgesDelete={edges => { change(doc => ({ ...doc, connections: doc.connections.filter(c => !edges.some(e => e.id === c.id)) })); setSelectedEdge(null); }}
-          fitView fitViewOptions={fitViewOptions} minZoom={0.25} maxZoom={2} colorMode={resolved} deleteKeyCode={deleteKeys}>
-          <Background gap={24} size={1} color="var(--grid)" />
+          fitView fitViewOptions={fitViewOptions} minZoom={ui.canvas.minZoom} maxZoom={ui.canvas.maxZoom} colorMode={resolved} deleteKeyCode={deleteKeys}>
+          <Background gap={ui.canvas.gridGap} size={ui.canvas.gridSize} color="var(--grid)" />
           <Controls showInteractive={false} />
           <MiniMap nodeColor="var(--miniNode)" maskColor="var(--miniMask)" pannable zoomable />
         </ReactFlow>
-        <div className="canvas-hint">拖动模块排列 · 从输出端口拖向输入端口 · Delete 删除</div>
+        <div className="canvas-hint">{text('message018')}</div>
       </main>
-      {(selected || selectedEdge) && <PropertyWindow key={selected?.id ?? selectedEdge} close={() => { setSelectedId(null); setSelectedEdge(null); }}>
-        {selected ? <Properties key={selected.id} module={selected} types={document.types} update={update} addPort={addPort} removePort={removePort} removeModule={() => removeModules([selected.id])} /> : selectedEdge ? <><div className="inspector-heading">连接属性</div><div className="inspector-body"><p>已选中一条连接</p><details className="secondary-settings"><summary>注释</summary><label>连接注释<textarea value={document.connections.find(c => c.id === selectedEdge)?.comment ?? ''} onChange={e => change(doc => ({ ...doc, connections: doc.connections.map(c => c.id === selectedEdge ? { ...c, comment: e.target.value } : c) }))} /></label></details><button className="delete-button" onClick={() => { change(doc => ({ ...doc, connections: doc.connections.filter(c => c.id !== selectedEdge) })); setSelectedEdge(null); }}>删除连接</button></div></> : null}
+      {/* 浮窗只展示点击指定且仍被选中的对象；关闭浮窗保留画布选择。 */}
+      {((editingTarget?.kind === 'module' && selected?.id === editingTarget.id) || (editingTarget?.kind === 'edge' && selectedEdge === editingTarget.id)) && <PropertyWindow key={editingTarget.id} close={() => setEditingTarget(null)}>
+        {selected ? <Properties key={selected.id} module={selected} types={document.types} update={update} addPort={addPort} removePort={removePort} removeModule={() => removeModules([selected.id])} /> : selectedEdge ? <><div className="inspector-heading">{text('message019')}</div><div className="inspector-body"><p>{text('message020')}</p><details className="secondary-settings"><summary>{text('message021')}</summary><label>{text('message022')}<textarea value={document.connections.find(c => c.id === selectedEdge)?.comment ?? ''} onChange={e => change(doc => ({ ...doc, connections: doc.connections.map(c => c.id === selectedEdge ? { ...c, comment: e.target.value } : c) }))} /></label></details><button className="delete-button" onClick={() => { change(doc => ({ ...doc, connections: doc.connections.filter(c => c.id !== selectedEdge) })); setSelectedEdge(null); }}>{text('message023')}</button></div></> : null}
       </PropertyWindow>}
     </div>
-    <footer className="statusbar"><span className={mismatchCount ? 'status-warning' : ''}><i />{mismatchCount ? mismatchCount + ' 条连接类型不匹配' : '类型匹配正常'}</span><span className="notice" role="status">{notice}</span><span>{document.modules.length} 模块　{document.connections.length} 连接</span><span>尚未接入文件保存</span></footer>
+    <footer className="statusbar"><span className={mismatchCount ? 'status-warning' : ''}><i />{mismatchCount ? mismatchCount + text('message024') : text('message025')}</span><span className="notice" role="status">{notice}</span><span>{document.modules.length}{text('message026')}{document.connections.length}{text('message027')}</span><span>{busy ? text('message028') : dirty ? text('message029') : path ? text('message030') : text('message031')}</span></footer>
   </div>;
 }
 
-// Provider 为画布及端口测量钩子提供同一个 React Flow 上下文。
+// 统一报告桌面错误；后端记录前端来源，错误弹窗不替换当前文档。
+async function reportError(error: unknown) {
+  await invoke('show_error',{message:String(error)});
+}
+interface OpenedDocument {document: ContractDocument; path: string | null; warnings: string[]}
+function Desktop() {
+  const [opened,setOpened] = useState<OpenedDocument | null>(null);
+  const [generation,setGeneration] = useState(0);
+  const [busy,setBusy] = useState(false);
+  async function open(example: boolean) {
+    setBusy(true);
+    try {
+      const next = await invoke<OpenedDocument | null>('document_open',{example});
+      if(next) {setOpened(next);setGeneration(value=>value+1);}
+    } catch(e) {await reportError(e);} finally {setBusy(false);}
+  }
+  if(opened) return <ReactFlowProvider key={generation}><Editor initialDocument={opened.document} initialPath={opened.path} initialWarnings={opened.warnings} onOpen={example=>void open(example)} onClose={()=>setOpened(null)} externalBusy={busy}/></ReactFlowProvider>;
+  return <div className="editor"><header className="app-header"><div className="brand"><span className="brand-mark">{ui.product.mark}</span>{ui.product.name}</div></header>
+    <div className="workspace"><SearchSidebar modules={[]} select={()=>{}}/><main className="welcome-screen"><span className="welcome-mark">{ui.product.mark}</span><h1>{ui.product.name}</h1><p>{text('message032')}</p><div className="welcome-actions"><button className="primary-button" disabled={busy} onClick={()=>void open(false)}>{text('message033')}</button><button disabled={busy} onClick={()=>void open(true)}>{text('message034')}</button></div><p>{text('message035')}</p></main></div></div>;
+}
+// 配置先加载，之后挂载界面；欢迎页不会自动创建或加载示例。
 export default function App() {
-  // 演示文档仅在组合入口注入；后续打开文件可替换此数据来源。
-  const [initialDocument] = useState(createExample);
-  return <ThemeProvider><DisplaySettingsProvider><ReactFlowProvider><Editor initialDocument={initialDocument} /></ReactFlowProvider></DisplaySettingsProvider></ThemeProvider>;
+  return <SettingsProvider><ThemeProvider><DisplaySettingsProvider><Desktop/></DisplaySettingsProvider></ThemeProvider></SettingsProvider>;
 }
