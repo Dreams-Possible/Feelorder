@@ -105,6 +105,11 @@ package.json、package-lock.json、tsconfig*.json、tauri.conf.json 和 capabili
 | node.rowHeight | 数字 / 40 | 每一端口行所占估算高度。 |
 | node.wideChar | 数字 / 14 | 字符编码大于 255 时采用的单字符估算宽度。 |
 | node.narrowChar | 数字 / 8 | 其余字符采用的单字符估算宽度。 |
+| node.titleHeight | 数字 / 52 | 详细节点标题的实际高度，同时用于端口纵向定位。 |
+| node.portPadding | 数字 / 12 | 端口区域上下预留的逻辑像素，与预计算锚点共同使用。 |
+| node.borderWidth | 数字 / 1 | 节点边框宽度，端口 DOM 定位与数值坐标使用相同边框偏移。 |
+| node.detailMinScreenWidth | 数字 / 120 | 节点屏幕宽度小于此值时切换为简框。 |
+| node.detailMinScreenHeight | 数字 / 64 | 节点屏幕高度小于此值时切换为简框；宽或高任意一项低于阈值即简化。 |
 | propertyWindow | 对象 | 属性浮窗每次打开时的几何参数。 |
 | propertyWindow.preferredWidth | 数字 / 360 | 初次打开的期望宽度，实际宽度受可见工作区限制。 |
 | propertyWindow.preferredHeight | 数字 / 560 | 初次打开的期望高度，实际高度受可见工作区限制。 |
@@ -120,12 +125,14 @@ package.json、package-lock.json、tsconfig*.json、tauri.conf.json 和 capabili
 | canvas | 对象 | 画布视口及网格参数。 |
 | canvas.fitPadding | 数字 / 0.18 | 打开文档时 fitView 的留白参数。 |
 | canvas.searchPadding | 数字 / 0.8 | 点击搜索结果定位节点时 fitView 的留白参数。 |
-| canvas.minZoom | 数字 / 0.25 | 画布最小缩放倍率。 |
+| canvas.overviewMaxZoom | 数字 / 1 | 全貌视图计算时的倍率上限；实际最小缩放按完整图边界与画布尺寸动态计算。 |
 | canvas.maxZoom | 数字 / 2 | 画布最大缩放倍率。 |
 | canvas.gridGap | 数字 / 24 | 背景网格点的间距参数。 |
 | canvas.gridSize | 数字 / 1 | 背景网格点的尺寸参数。 |
+| canvas.minGridScreenGap | 数字 / 8 | 网格点的屏幕间距下限，低于时停止绘制背景网格。 |
 | canvas.connectionRadius | 数字 / 32 | React Flow 连线目标的吸附半径，靠近可连接端口时匹配目标。 |
-| port | 对象 | 端口交互热区参数。 |
+| port | 对象 | 端口显示几何与交互热区参数。 |
+| port.size | 数字 / 12 | 端口圆点直径及预计算 Handle 宽高，两种详细程度共用同一尺寸。 |
 | port.hitPadding | 数字 / 8 | 透明命中区在端口圆点四周扩大的距离；保持圆点与连线锚点原有尺寸。 |
 | defaultPortColor | 字符串 / #9ca3af | 端口颜色和类型颜色都为空时采用的灰色。 |
 | settingsPollMs | 数字 / 1000 | 上次配置读取结束后到下次读取前的等待时间，单位毫秒。 |

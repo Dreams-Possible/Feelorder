@@ -608,3 +608,15 @@ label input,label textarea,label select {
   background:transparent;
   border-radius:50%;
 }
+/* 详细节点和连线使用同一套显式几何；远景只绘制无阴影简框。 */
+.contract-node[data-detail="full"] { border-width:var(--node-border-width); }
+.contract-node[data-detail="full"] header { height:var(--node-title-height); min-height:var(--node-title-height); }
+.contract-node .positioned-port { display:contents; }
+.contract-node .positioned-port>.port-row { position:absolute; width:50%; transform:translateY(-50%); }
+.contract-node .positioned-port>.inputs { left:0; }
+.contract-node .positioned-port>.outputs { right:0; }
+.contract-node .positioned-port .outputs>span { margin-left:auto; }
+.contract-node.is-compact { border-radius:6px; box-shadow:none; }
+.contract-node.is-compact.is-selected { box-shadow:none; outline:2px solid var(--accent); }
+/* 隐形锚点仅供 React Flow 初始测量定位，不参与绘制或鼠标交互。 */
+.compact-anchor { position:absolute; visibility:hidden; pointer-events:none; transform:translate(-50%, -50%); }

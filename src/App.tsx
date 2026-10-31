@@ -2,8 +2,9 @@ import ui from './resources/editor-ui.json';
 import { text } from './resources/messages';
 // 编辑器入口：协调文档编辑、画布交互与属性面板。
 import { useCallback, useEffect, useRef, useMemo, useState } from 'react';
-import { ReactFlow, Background, Controls, MiniMap, useUpdateNodeInternals, ReactFlowProvider, type Connection as FlowConnection, type Edge, type NodeChange } from '@xyflow/react';
+import { ReactFlow, Controls, MiniMap, ReactFlowProvider, type Connection as FlowConnection, type Edge, type NodeChange } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { CanvasBackground } from './editor/CanvasBackground';
 import { ContractNode, type ContractNodeType } from './editor/ContractNode';
 import { SearchSidebar } from './editor/SearchSidebar';
 import { useReactFlow } from '@xyflow/react';
@@ -17,10 +18,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { SettingsProvider } from './settings/SettingsProvider';
 import { nodeGeometry } from './editor/nodeGeometry';
+import { portPlacements, portHandles } from './editor/graphGeometry';
+import { useOverviewViewport } from './editor/useOverviewViewport';
 import { DisplaySettingsProvider } from './settings/DisplaySettings';
 
 const nodeTypes = { contract: ContractNode };
-const fitViewOptions = { padding: ui.canvas.fitPadding };
+const fitViewOptions = { padding: ui.canvas.fitPadding, maxZoom: ui.canvas.overviewMaxZoom };
 const deleteKeys = ['Backspace', 'Delete'];
 
 // 管理文档与选择状态，并将文档投影为画布和属性面板。
@@ -64,41 +67,51 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
   const { fitView, screenToFlowPosition } = useReactFlow();
   // React Flow 的运行时测量数据必须在受控更新间保留，不写入文档布局。
   const [nodeRuntime, setNodeRuntime] = useState<Record<string, { measured?: { width: number; height: number }; dragging?: boolean; width?: number; height?: number }>>({});
-  const updateNodeInternals = useUpdateNodeInternals();
   const selected = document.modules.find(m => m.id === selectedId);
   // 内容或位置变动统一标记为未保存；界面测量数据独立存储。
   const change = useCallback((transform: (doc: ContractDocument) => ContractDocument) => {
     setDocument(transform); setDirty(true);
   }, []);
 
-  // 位移不会改变模块内容，保持 data 引用稳定，避免重绘所有模块内部组件。
-  const nodeData = useMemo(() => new Map(document.modules.map(module =>
-    [module.id, { module, types: document.types }]
-  )), [document.modules, document.types]);
-  const nodes = useMemo<ContractNodeType[]>(() => document.modules.map(module => ({
-    id: module.id, type: 'contract', data: nodeData.get(module.id)!,
-    position: document.layout.find(l => l.moduleId === module.id)?.position ?? { x: 0, y: 0 },
-    selected: module.id === selectedId,
-    ...nodeRuntime[module.id],
-    width: Math.max(nodeGeometry(module).width, nodeRuntime[module.id]?.width ?? 0),
-    height: Math.max(nodeGeometry(module).height, nodeRuntime[module.id]?.height ?? 0),
-  })), [document.modules, nodeData, document.layout, selectedId, nodeRuntime]);
-  // 从稳定端口引用生成连线；类型变化后保留连接并显示不匹配提示。
+  // 内容索引只随模块变化重建；拖动节点不重复查找所有模块和端口。
+  const moduleIndex = useMemo(() => new Map(document.modules.map(module => [module.id, {
+    module, inputs: new Map(module.inputs.map(port => [port.id, port])), outputs: new Map(module.outputs.map(port => [port.id, port])),
+  }])), [document.modules]);
+  const positions = useMemo(() => new Map(document.layout.map(item => [item.moduleId, item.position])), [document.layout]);
+  // 端口位置与最小尺寸和运行时宽高相关，位移不改变节点 data/handles 引用。
+  const definitions = useMemo(() => new Map(document.modules.map(module => {
+    const minimum = nodeGeometry(module);
+    const runtime = nodeRuntime[module.id];
+    const width = Math.max(minimum.width, runtime?.width ?? 0);
+    const height = Math.max(minimum.height, runtime?.height ?? 0);
+    const ports = portPlacements(module, height);
+    return [module.id, {data: {module, types: document.types, ports}, width, height, handles: portHandles(ports, width)}];
+  })), [document.modules, document.types, nodeRuntime]);
+  const nodes = useMemo<ContractNodeType[]>(() => document.modules.map(module => {
+    const definition = definitions.get(module.id)!;
+    return {id: module.id, type: 'contract', ...definition,
+      measured: {width: definition.width, height: definition.height},
+      position: positions.get(module.id) ?? {x: 0, y: 0},
+      selected: module.id === selectedId, dragging: nodeRuntime[module.id]?.dragging,
+    };
+  }), [document.modules, definitions, positions, selectedId, nodeRuntime]);
+  const { minZoom, onMoveEnd } = useOverviewViewport(nodes);
+  // 边使用稳定索引定位端口；节点测量和位移不重算连接的业务投影。
   const edges = useMemo<Edge[]>(() => document.connections.map(c => {
-    const out = document.modules.find(m => m.id === c.from.moduleId)?.outputs.find(p => p.id === c.from.portId);
-    const input = document.modules.find(m => m.id === c.to.moduleId)?.inputs.find(p => p.id === c.to.portId);
+    const out = moduleIndex.get(c.from.moduleId)?.outputs.get(c.from.portId);
+    const input = moduleIndex.get(c.to.moduleId)?.inputs.get(c.to.portId);
     const valid = !!out && !!input && out.typeId === input.typeId;
-    return { id: c.id, source: c.from.moduleId, target: c.to.moduleId, sourceHandle: c.from.portId, targetHandle: c.to.portId,
+    return {id: c.id, source: c.from.moduleId, target: c.to.moduleId, sourceHandle: c.from.portId, targetHandle: c.to.portId,
       selected: selectedEdge === c.id, type: 'default', label: valid ? undefined : text('message003'),
-      style: { stroke: valid ? 'var(--edge)' : 'var(--warning)', strokeWidth: selectedEdge === c.id ? 3 : 2 },
-      labelStyle: { fill: 'var(--warning)' }, labelBgStyle: { fill: 'var(--panel)' } };
-  }), [document.connections, document.modules, selectedEdge]);
+      style: {stroke: valid ? 'var(--edge)' : 'var(--warning)', strokeWidth: selectedEdge === c.id ? 3 : 2},
+      labelStyle: {fill: 'var(--warning)'}, labelBgStyle: {fill: 'var(--panel)'}};
+  }), [document.connections, moduleIndex, selectedEdge]);
   const mismatchCount = edges.filter(e => e.label).length;
 
   // 连接资格只取决于输出/输入端口存在且类型 ID 相同。
   function canConnect(c: FlowConnection | Edge) {
-    const out = document.modules.find(m => m.id === c.source)?.outputs.find(p => p.id === c.sourceHandle);
-    const input = document.modules.find(m => m.id === c.target)?.inputs.find(p => p.id === c.targetHandle);
+    const out = moduleIndex.get(c.source)?.outputs.get(c.sourceHandle ?? '');
+    const input = moduleIndex.get(c.target)?.inputs.get(c.targetHandle ?? '');
     return !!out && !!input && out.typeId === input.typeId;
   }
   // 将合法的画布连接事件转换为文档中的连接记录。
@@ -118,12 +131,14 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
             const old = next[c.id];
             if (!c.setAttributes && old?.measured?.width === c.dimensions.width && old?.measured?.height === c.dimensions.height) continue;
             // 只有缩放事件写入用户尺寸；普通测量只更新 measured，避免尺寸反馈循环。
-            next = { ...next, [c.id]: { ...old, measured: c.dimensions,
+            if (next === previous) next = { ...previous };
+            next[c.id] = { ...old, measured: c.dimensions,
               ...(c.setAttributes === true || c.setAttributes === "width" ? { width: c.dimensions.width } : {}),
               ...(c.setAttributes === true || c.setAttributes === "height" ? { height: c.dimensions.height } : {}),
-            } };
+            };
           } else if (c.type === 'position' && c.dragging !== undefined && next[c.id]?.dragging !== c.dragging) {
-            next = { ...next, [c.id]: { ...next[c.id], dragging: c.dragging } };
+            if (next === previous) next = { ...previous };
+            next[c.id] = { ...next[c.id], dragging: c.dragging };
           }
         }
         return next;
@@ -139,10 +154,10 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
       });
       if (selections.some(c => c.type === 'select' && c.selected)) setSelectedEdge(null);
     }
-    const positions = changes.filter(c => c.type === 'position' && c.position);
-    if (!positions.length) return;
+    const positionChanges = new Map(changes.flatMap(c => c.type === 'position' && c.position ? [[c.id, c] as const] : []));
+    if (!positionChanges.size) return;
     change(doc => ({ ...doc, layout: doc.layout.map(l => {
-      const p = positions.find(c => c.type === 'position' && c.id === l.moduleId);
+      const p = positionChanges.get(l.moduleId);
       return p?.type === 'position' && p.position && (p.position.x !== l.position.x || p.position.y !== l.position.y)
         ? { ...l, position: p.position } : l;
     }) }));
@@ -170,13 +185,11 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
     if (!type) { setNotice(text('noTypesForPort')); return; }
     const port = createPort(direction === 'inputs' ? 'input' : 'output', type.id);
     update({ ...selected, [direction]: [...selected[direction], port] });
-    requestAnimationFrame(() => updateNodeInternals(selected.id));
   }
   // 删除端口及其关联连线，并重新测量剩余连接点。
   function removePort(id: string) {
     if (!selected) return;
     change(doc => ({ ...doc, modules: doc.modules.map(m => m.id === selected.id ? { ...m, inputs: m.inputs.filter(p => p.id !== id), outputs: m.outputs.filter(p => p.id !== id) } : m), connections: doc.connections.filter(c => !(c.from.moduleId === selected.id && c.from.portId === id) && !(c.to.moduleId === selected.id && c.to.portId === id)) }));
-    requestAnimationFrame(() => updateNodeInternals(selected.id));
   }
   // 页面由工具栏、模块导航、画布、属性区域和状态栏组成。
   return <div className="editor">
@@ -204,9 +217,9 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
           onConnectEnd={(_, state) => { if (!state.isValid) setNotice(text('message017')); }}
           onNodesDelete={nodes => removeModules(nodes.map(n => n.id))}
           onEdgesDelete={edges => { change(doc => ({ ...doc, connections: doc.connections.filter(c => !edges.some(e => e.id === c.id)) })); setSelectedEdge(null); }}
-          fitView fitViewOptions={fitViewOptions} minZoom={ui.canvas.minZoom} maxZoom={ui.canvas.maxZoom} colorMode={resolved} deleteKeyCode={deleteKeys}>
-          <Background gap={ui.canvas.gridGap} size={ui.canvas.gridSize} color="var(--grid)" />
-          <Controls showInteractive={false} />
+          onlyRenderVisibleElements onMoveEnd={onMoveEnd} fitViewOptions={fitViewOptions} minZoom={minZoom} maxZoom={ui.canvas.maxZoom} colorMode={resolved} deleteKeyCode={deleteKeys}>
+          <CanvasBackground />
+          <Controls showInteractive={false} fitViewOptions={fitViewOptions} />
           <MiniMap nodeColor="var(--miniNode)" maskColor="var(--miniMask)" pannable zoomable />
         </ReactFlow>
         <div className="canvas-hint">{text('message018')}</div>

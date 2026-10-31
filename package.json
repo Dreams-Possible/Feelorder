@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "check:ports": "node scripts/check-port-creation.mjs"
+    "check:ports": "node scripts/check-port-creation.mjs",
+    "check:canvas": "node scripts/check-canvas.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

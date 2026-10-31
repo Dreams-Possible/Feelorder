@@ -6,7 +6,12 @@
     "headerHeight": 76,
     "rowHeight": 40,
     "wideChar": 14,
-    "narrowChar": 8
+    "narrowChar": 8,
+    "titleHeight": 52,
+    "portPadding": 12,
+    "borderWidth": 1,
+    "detailMinScreenWidth": 120,
+    "detailMinScreenHeight": 64
   },
   "propertyWindow": {
     "preferredWidth": 360,
@@ -25,11 +30,12 @@
   "canvas": {
     "fitPadding": 0.18,
     "searchPadding": 0.8,
-    "minZoom": 0.25,
     "maxZoom": 2,
     "gridGap": 24,
     "gridSize": 1,
-    "connectionRadius": 32
+    "connectionRadius": 32,
+    "overviewMaxZoom": 1,
+    "minGridScreenGap": 8
   },
   "defaultPortColor": "#9ca3af",
   "settingsPollMs": 1000,
@@ -38,6 +44,7 @@
     "mark": "F"
   },
   "port": {
-    "hitPadding": 8
+    "hitPadding": 8,
+    "size": 12
   }
 }
