@@ -6,7 +6,7 @@ import { adoptUserNodes, getEdgePosition, ConnectionMode } from '@xyflow/system'
 
 await build({root:fileURLToPath(new URL('../',import.meta.url)),configFile:false,
   build:{ssr:'src/editor/graphGeometry.ts',outDir:'temp/canvas-geometry-check',emptyOutDir:false}});
-const {portPlacements,portHandles,needsCompactNode,overviewViewport}=await import('../temp/canvas-geometry-check/graphGeometry.js');
+const {portPlacements,portHandles,detailZoom,needsCompactNode,overviewViewport}=await import('../temp/canvas-geometry-check/graphGeometry.js');
 const port=id=>({id,name:id,typeId:'number',color:'',comment:'',extensions:{}});
 const module={id:'adder',name:'Adder',inputs:[port('a'),port('b')],outputs:[port('sum')],comment:'',extensions:{}};
 // 多 IO 布局在缩放/手动尺寸改变时均使用确定的稳定端口身份。
@@ -26,6 +26,10 @@ for(const height of [156,320]){
 assert.ok(needsCompactNode(300,156,0.03));
 assert.ok(!needsCompactNode(300,156,1));
 assert.ok(needsCompactNode(1000,100,0.2),'不能仅按缩放倍率忽略实际屏幕高度');
+// 显示和拖动共用同一边界，到达详细倍率才恢复交互。
+const boundary=detailZoom(300,156);
+assert.ok(needsCompactNode(300,156,boundary-Number.EPSILON));
+assert.ok(!needsCompactNode(300,156,boundary));
 // 远距离/负坐标节点必须全部包含在动态最小缩放的视口中。
 const nodes=Array.from({length:1000},(_,i)=>({id:String(i),position:{x:(i%20)*700-2300,y:Math.floor(i/20)*500-1000},data:{},width:300,height:200}));
 for(const [width,height]of [[1280,900],[1000,720],[640,480]]){

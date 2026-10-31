@@ -83,13 +83,28 @@ mod service_tests {
         assert_eq!(service.settings(None).unwrap()["values"]["theme"], "dark");
         let second = self::service("config-service");
         service
-            .settings(Some(json!({"resizeStyle":"handles"})))
+            .settings(Some(
+                json!({"reset":false,"values":{"resizeStyle":"handles"}}),
+            ))
             .unwrap();
-        second.settings(Some(json!({"theme":"light"}))).unwrap();
+        second
+            .settings(Some(json!({"reset":false,"values":{"theme":"light"}})))
+            .unwrap();
         let fresh = service.settings(None).unwrap();
         assert_eq!(fresh["values"]["theme"], "light");
         assert_eq!(fresh["values"]["resizeStyle"], "handles");
-        let reset = service.settings(Some(json!("reset"))).unwrap();
+        for invalid in [
+            json!("reset"),
+            json!({"reset":null,"values":{}}),
+            json!({"reset":false,"values":null}),
+            json!({"reset":false,"values":{"theme":42}}),
+            json!({"values":{}}),
+        ] {
+            assert!(service.settings(Some(invalid)).is_err());
+        }
+        let reset = service
+            .settings(Some(json!({"reset":true,"values":{}})))
+            .unwrap();
         assert_eq!(reset["values"]["theme"], "system");
         assert_eq!(reset["values"]["obsolete"], "keep");
         fs::write(&path, "broken").unwrap();
@@ -193,6 +208,10 @@ mod service_tests {
         assert!(service.save(target, opened["document"].clone()).is_err());
         assert_eq!(*service.opened.lock().unwrap(), before);
         assert_eq!(fs::read(&valid).unwrap(), before.unwrap().1);
+        let example = service
+            .open(service.resources.join("adder.feelorder"), true)
+            .unwrap();
+        assert_eq!(example["path"].as_str(), Some(""));
     }
 }
 // 写入和同步完成才替换目标，失败时清理临时文件。
@@ -341,13 +360,23 @@ impl Storage {
             return Err("settings.json.values 需要对象".into());
         }
         if let Some(patch) = patch {
-            let changes = if patch == "reset" {
+            // 固定协议对象分别声明操作及设置值，拒绝遗漏字段和混用 JSON 类型。
+            let reset = patch["reset"]
+                .as_bool()
+                .ok_or("settings_update.patch.reset 需要布尔值")?;
+            let values = patch["values"]
+                .as_object()
+                .ok_or("settings_update.patch.values 需要对象")?;
+            if !values.values().all(Value::is_string) {
+                return Err("settings_update.patch.values 的值需要字符串".into());
+            }
+            let changes = if reset {
                 config["defaults"]
                     .as_object()
                     .ok_or("defaults 需要对象")?
                     .clone()
             } else {
-                patch.as_object().ok_or("设置更新需要对象")?.clone()
+                values.clone()
             };
             for (key, value) in changes {
                 config["values"][key] = value;
@@ -406,7 +435,7 @@ impl Storage {
         };
         let warnings = self.record_operation(&format!("opened {}", path.display()));
         Ok(
-            json!({"document":snapshot.content,"path":if example { None } else { Some(path.to_string_lossy().into_owned()) },"warnings":warnings}),
+            json!({"document":snapshot.content,"path":if example { String::new() } else { path.to_string_lossy().into_owned() },"warnings":warnings}),
         )
     }
     // 文档操作成功与日志状态分别表达，前端能显示诊断而不丢弃已提交结果。

@@ -620,3 +620,12 @@ label input,label textarea,label select {
 .contract-node.is-compact.is-selected { box-shadow:none; outline:2px solid var(--accent); }
 /* 隐形锚点仅供 React Flow 初始测量定位，不参与绘制或鼠标交互。 */
 .compact-anchor { position:absolute; visibility:hidden; pointer-events:none; transform:translate(-50%, -50%); }
+/* 层级导航独立覆盖在画布上；长层级横向滚动，不挤压画布尺寸。 */
+.scope-navigation { position:absolute; top:12px; left:24px; right:24px; z-index:4; display:flex; gap:6px; align-items:center; overflow-x:auto; padding-bottom:4px; }
+.scope-navigation button { flex-shrink:0; font-size:12px; padding:5px 9px; }
+.scope-navigation + .canvas-heading { top:61px; }
+.contract-node header strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.contract-node header .subgraph-enter { margin-left:auto; flex-shrink:0; font-size:11px; padding:3px 7px; }
+/* 子图边界采用轻量轮廓，端口方向由内部视角决定。 */
+.contract-node.interface-node { background:var(--canvas); border-style:dashed; }
+.contract-node.interface-node header { color:var(--subtle); }

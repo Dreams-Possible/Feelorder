@@ -237,6 +237,8 @@ ZIP 根条目为 modules.json、connections.json、layout.json、types.json，�
 | 字段 | JSON 类型 | 具体含义 |
 | --- | --- | --- |
 | modules | 数组 | 文档中的全部模块。每个元素对应一个模块。 |
+| modules[].parentId | 字符串 | 所属封装模块 ID，空字符串表示根图。 |
+| modules[].subgraph | 布尔值 | true 为封装模块，false 为普通模块。 |
 | modules[].id | 字符串 | 模块唯一标识。创建时随机生成并检查不重复，用户不可修改。重命名或移动不改变此标识。 |
 | modules[].name | 字符串 | 模块显示名称，例如“加法器”。 |
 | modules[].comment | 字符串 | 单独保存的模块注释，用自然语言说明模块用途和行为。 |
@@ -262,6 +264,7 @@ inputs 和 outputs 中每个端口对象使用相同字段。以下路径中的 
 | 字段 | JSON 类型 | 具体含义 |
 | --- | --- | --- |
 | connections | 数组 | 全部连接，每个元素对应一条连接。 |
+| connections[].scopeId | 字符串 | 所属子图 ID，空字符串表示根图。 |
 | connections[].id | 字符串 | 此连接的标识，用于区分不同连接。 |
 | connections[].from | 对象 | 连接来源，即输出端口所在的一端。 |
 | connections[].from.moduleId | 字符串 | 来源模块的 id。 |
@@ -345,8 +348,10 @@ inputs 和 outputs 中每个端口对象使用相同字段。以下路径中的 
 
 | 字段路径 | JSON 类型 | 含义 |
 | --- | --- | --- |
-| settings_update.patch | 对象或字符串 | 对象表示只修改其中列出的设置键；字符串 reset 表示恢复 defaults。 |
-| settings_update.patch.<key> | 当前设置使用字符串 | 写入 values.<key> 的新选项；示例为 {"patch":{"theme":"dark"}}。 |
+| settings_update.patch | 对象 | 设置更新请求，reset 与 values 均须存在。 |
+| settings_update.patch.reset | 布尔值 | true 从 defaults 恢复默认值，false 应用 values 中列出的设置修改。 |
+| settings_update.patch.values | 对象 | 设置键与字符串值组成的修改内容；恢复默认时传空对象。 |
+| settings_update.patch.values.<key> | 字符串 | 写入本地配置 values.<key> 的新选项；示例为 {"patch":{"reset":false,"values":{"theme":"dark"}}}。 |
 | document_open.example | 布尔值 | true 读取 document.example 指定资源；false 打开系统文件选择框。 |
 | document_save.document | 对象 | 前端当前聚合文档，结构见下表。 |
 | document_save.saveAs | 布尔值 | true 打开保存对话框；false 优先使用当前打开路径。当前没有路径时也打开对话框。 |
@@ -359,7 +364,7 @@ inputs 和 outputs 中每个端口对象使用相同字段。以下路径中的 
 | 字段路径 | JSON 类型 | 含义 |
 | --- | --- | --- |
 | document_open 结果的 document | 对象 | 通过检查的聚合文档。 |
-| document_open 结果的 path | 字符串或 null | 用户打开文件的完整路径；内置示例返回 null，表示副本尚未指定保存位置。 |
+| document_open 结果的 path | 字符串 | 用户打开文件的完整路径；内置示例返回空字符串，表示副本尚未指定保存位置。 |
 | document_save 结果的 path | 字符串 | 本次成功保存的完整路径。 |
 | document_open 结果的 warnings | 字符串数组 | 已成功打开文档时的附带诊断；当前记录日志写入失败，正常为空数组。前端仍接收文档与路径。 |
 | document_save 结果的 warnings | 字符串数组 | 已成功保存文档时的附带诊断；正常为空数组。前端仍更新保存路径并清除未保存标记。 |
@@ -388,3 +393,30 @@ fileRoots 是命令载荷中的保留信息，写入 ZIP 时仍生成四个根�
 | message | 字符串 | 事件内容，如应用启动、文件打开保存路径、异常消息或异常栈。 |
 
 Storage::record 统一写入并刷新。前端未捕获错误与 Promise 拒绝通过 log_frontend 提交；show_error 同时记录错误。log_frontend 的日志写入失败作为命令错误返回。打开和保存中的日志失败放入成功结果的 warnings 数组；show_error 写日志失败时输出诊断并继续展示原始错误。
+
+## 子图层级与显示字段
+
+以下文档字段同时用于 document_open 返回值与 document_save 的 document 参数；具体引用规则见文档格式设计的子图封装部分。
+
+| 字段 | JSON 类型 | 职责与含义 |
+| --- | --- | --- |
+| document.modules[].parentId | 字符串 | 所属封装模块 ID；空字符串为根图。 |
+| document.modules[].subgraph | 布尔值 | true 表示提供内部子图的封装模块。 |
+| document.connections[].scopeId | 字符串 | 连线所在子图的封装模块 ID；空字符串为根图。 |
+| subgraph | 对象 | editor-ui.json 中的子图视图几何配置。 |
+| subgraph.interfaceGap | 数字 | 左右接口与直属模块边界的水平间隔，单位为画布逻辑像素。 |
+| subgraph.emptyWidth | 数字 | 空子图安排左右接口时使用的内部区域宽度，单位为画布逻辑像素。 |
+| subgraph.emptyHeight | 数字 | 空子图安排接口垂直中心时使用的内部区域高度，单位为画布逻辑像素。 |
+| subgraphDefaultName | 字符串 | 新建封装模块的默认显示名称。 |
+| wrapSelection | 字符串 | 封装所选操作按钮文案。 |
+| unwrapSelection | 字符串 | 解封装操作按钮文案。 |
+| enterSubgraph | 字符串 | 子图进入操作的按钮文案及无障碍名称。 |
+| subgraphBadge | 字符串 | 封装模块标题中的入口标签。 |
+| rootGraph | 字符串 | 根图导航按钮文案和层级导航名称。 |
+| subgraphInput | 字符串 | 子图左侧输入接口标题。 |
+| subgraphOutput | 字符串 | 子图右侧输出接口标题。 |
+| subgraphInterfaces | 字符串 | 编辑当前封装模块接口的按钮文案。 |
+| wrappedModules | 字符串 | 封装完成后的状态通知。 |
+| unwrappedModules | 字符串 | 解封装完成后的状态通知。 |
+
+层级导航、选择集合、左右接口虚拟身份和计算得到的接口位置仅保存在当前前端会话中。切换层级不修改文档。持久化内容为四个 JSON 数组中的真实模块、连线、坐标和类型。

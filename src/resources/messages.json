@@ -16,7 +16,7 @@
   "message015": "模块接口与连接关系",
   "message016": "设计视图",
   "message017": "连接未建立：请连接输出与输入，并确保数据类型相同。",
-  "message018": "拖动模块排列 · 从输出端口拖向输入端口 · Delete 删除",
+  "message018": "拖动模块排列 · Ctrl 多选 / Shift 框选 · 双击子图进入 · Delete 删除",
   "message019": "连接属性",
   "message020": "已选中一条连接",
   "message021": "注释",
@@ -75,5 +75,16 @@
   "message074": "需要 ThemeProvider",
   "addPortLabel": "添加{direction}端口",
   "removePortLabel": "删除端口 {name}",
-  "noTypesForPort": "文档尚未定义数据类型，暂时无法添加端口。"
+  "noTypesForPort": "文档尚未定义数据类型，暂时无法添加端口。",
+  "subgraphDefaultName": "封装模块",
+  "wrapSelection": "封装所选",
+  "unwrapSelection": "解封装",
+  "enterSubgraph": "进入子图",
+  "subgraphBadge": "子图",
+  "rootGraph": "根图",
+  "subgraphInput": "输入接口",
+  "subgraphOutput": "输出接口",
+  "subgraphInterfaces": "编辑接口",
+  "wrappedModules": "已封装所选模块，双击可进入子图。",
+  "unwrappedModules": "已解封装，模块与连接已还原到当前图。"
 }

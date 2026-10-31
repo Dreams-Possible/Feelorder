@@ -5,11 +5,11 @@ export type Extensions = Record<string, JsonValue>;
 // 端口以稳定 ID 被连接引用，类型由 typeId 指定。
 export interface Port { id: string; name: string; typeId: string; color: string; comment: string; extensions: Extensions }
 // 模块保存接口声明和说明，输入输出分别排列。
-export interface Module { id: string; name: string; comment: string; inputs: Port[]; outputs: Port[]; extensions: Extensions }
+export interface Module { id: string; name: string; comment: string; inputs: Port[]; outputs: Port[]; extensions: Extensions; parentId: string; subgraph: boolean }
 // 类型是用户命名的身份，扩展信息不参与匹配。
 export interface DataType { id: string; name: string; color: string; extensions: Extensions }
 // 连接通过模块 ID 与端口 ID 指定两端。
-export interface Connection { id: string; from: { moduleId: string; portId: string }; to: { moduleId: string; portId: string }; comment: string }
+export interface Connection { id: string; from: { moduleId: string; portId: string }; to: { moduleId: string; portId: string }; comment: string; scopeId: string }
 // 持久化布局仅记录模块的二维坐标。
 export interface Layout { moduleId: string; position: { x: number; y: number } }
 // 内存文档聚合四类文件内容。
@@ -36,5 +36,5 @@ export function createPort(name: string, typeId: string): Port {
 }
 // 新增普通模块，用户通过属性面板定义名称和接口。
 export function createModule(name: string): Module {
-  return { id: newId(), name, comment: "", inputs: [], outputs: [], extensions: {} };
+  return { id: newId(), name, comment: "", inputs: [], outputs: [], extensions: {}, parentId: '', subgraph: false };
 }

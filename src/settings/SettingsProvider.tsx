@@ -10,7 +10,9 @@ export interface SettingsConfig {
   sidebar: {id: string; label: string; icon: string; placement: string}[];
   labels: { defaultSuffix: string; reset: string };
 }
-const Context = createContext<{config: SettingsConfig; update: (patch: Record<string,string> | 'reset') => void; error: string} | null>(null);
+// 设置修改和恢复均使用固定对象字段，值保持字符串类型。
+export interface SettingsPatch { reset: boolean; values: Record<string,string> }
+const Context = createContext<{config: SettingsConfig; update: (patch: SettingsPatch) => void; error: string} | null>(null);
 // 缓存最新有效快照；串行轮询让磁盘修改和其他实例的设置实时进入界面。
 export function SettingsProvider({children}: {children: ReactNode}) {
   const [config,setConfig] = useState<SettingsConfig | null>(null);
@@ -39,7 +41,7 @@ export function SettingsProvider({children}: {children: ReactNode}) {
     void reload();
     return () => { alive = false; clearTimeout(timer); };
   }, []);
-  function update(patch: Record<string,string> | 'reset') {
+  function update(patch: SettingsPatch) {
     void invoke<SettingsConfig>('settings_update',{patch}).then(next => {setConfig(next);setError('');}).catch(e=>setError(String(e)));
   }
   if (!config) return <div className="startup-message" role="status">{error || text('message072')}</div>;

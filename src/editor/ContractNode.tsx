@@ -9,7 +9,7 @@ import { nodeGeometry } from './nodeGeometry';
 import { needsCompactNode, type PortPlacement } from './graphGeometry';
 
 // 画布节点携带模块声明及类型目录，用于显示端口类型名称。
-export type ContractNodeType = Node<{ module: Module; types: DataType[]; ports: PortPlacement[] }, 'contract'>;
+export type ContractNodeType = Node<{ module: Module; types: DataType[]; ports: PortPlacement[]; boundary?: 'input'|'output'; enter?: () => void }, 'contract'>;
 // 使用 memo 避免位置变化时重复渲染不变的节点内容。
 export const ContractNode = memo(function ContractNode({ data, selected, width, height }: NodeProps<ContractNodeType>) {
   const { module, types } = data;
@@ -23,10 +23,12 @@ export const ContractNode = memo(function ContractNode({ data, selected, width, 
       data-handleid={port.id} data-handlepos={port.direction === 'inputs' ? Position.Left : Position.Right}
       style={{left: (port.direction === 'inputs' ? 0 : actualWidth) - ui.node.borderWidth, top: port.y, width: ui.port.size, height: ui.port.size}} />)}
   </div>;
-  return <div className={`contract-node ${selected ? 'is-selected' : ''}`} data-detail="full"
+  return <div className={`contract-node ${selected ? 'is-selected' : ''} ${data.boundary ? 'interface-node interface-'+data.boundary : ''}`} data-detail="full"
     style={{ '--node-title-height': `${ui.node.titleHeight}px`, '--node-border-width': `${ui.node.borderWidth}px` } as CSSProperties}>
     {selected && <NodeResizer minWidth={minimum.width} minHeight={minimum.height} color="var(--accent)" />}
-    <header title={module.comment}><strong>{module.name || text('message040')}</strong></header>
+    <header title={module.comment}><strong>{module.name || text('message040')}</strong>
+      {module.subgraph && <button className="subgraph-enter nodrag nopan" title={text('enterSubgraph')} aria-label={text('enterSubgraph')} onClick={event=>{event.stopPropagation();data.enter?.();}}>{text('subgraphBadge')}</button>}
+    </header>
     {/* 数值几何和 DOM 共用定位；不用每个节点再发起强制测量。 */}
     {data.ports.map(placement => {
       const port = module[placement.direction].find(port => port.id === placement.id)!;

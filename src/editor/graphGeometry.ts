@@ -23,8 +23,11 @@ export function portHandles(placements: PortPlacement[], width: number): NodeHan
   }));
 }
 // 按屏幕中的实际尺寸降级，仅在跨越阈值时切换显示，不随每个缩放刻度重建内容。
+export function detailZoom(width: number, height: number): number {
+  return Math.max(ui.node.detailMinScreenWidth / width, ui.node.detailMinScreenHeight / height);
+}
 export function needsCompactNode(width: number, height: number, zoom: number): boolean {
-  return width * zoom < ui.node.detailMinScreenWidth || height * zoom < ui.node.detailMinScreenHeight;
+  return zoom < detailZoom(width, height);
 }
 // 边界始终取完整图，不能使用经过可见区域裁剪的节点集合。
 export function overviewViewport(nodes: Node[], width: number, height: number): Viewport {

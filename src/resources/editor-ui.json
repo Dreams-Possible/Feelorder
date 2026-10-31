@@ -46,5 +46,10 @@
   "port": {
     "hitPadding": 8,
     "size": 12
+  },
+  "subgraph": {
+    "interfaceGap": 180,
+    "emptyWidth": 600,
+    "emptyHeight": 240
   }
 }

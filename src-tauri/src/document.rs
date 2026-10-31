@@ -1,7 +1,7 @@
 // 文档容器服务：保留原始 JSON 字段，先检查结构，再检查引用。
 use serde_json::{Value, json};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs,
     io::{Cursor, Read, Write},
     path::Path,
@@ -59,8 +59,12 @@ pub fn validate(doc: &Value) -> Result<()> {
     }
     for (i, m) in doc["modules"].as_array().unwrap().iter().enumerate() {
         let p = format!("modules.json.modules[{i}]");
-        strings(m, &["id", "name", "comment"], &p)?;
+        strings(m, &["id", "name", "comment", "parentId"], &p)?;
         require(m["extensions"].is_object(), &format!("{p}.extensions"))?;
+        require(
+            m["subgraph"].is_boolean(),
+            &format!("{p}.subgraph 需要布尔值"),
+        )?;
         for direction in ["inputs", "outputs"] {
             require(m[direction].is_array(), &format!("{p}.{direction}"))?;
             for (j, port) in m[direction].as_array().unwrap().iter().enumerate() {
@@ -73,7 +77,7 @@ pub fn validate(doc: &Value) -> Result<()> {
     }
     for (i, c) in doc["connections"].as_array().unwrap().iter().enumerate() {
         let p = format!("connections.json.connections[{i}]");
-        strings(c, &["id", "comment"], &p)?;
+        strings(c, &["id", "comment", "scopeId"], &p)?;
         for end in ["from", "to"] {
             strings(&c[end], &["moduleId", "portId"], &format!("{p}.{end}"))?;
         }
@@ -110,15 +114,67 @@ pub fn validate(doc: &Value) -> Result<()> {
             )?;
         }
     }
+    let index: HashMap<&str, &Value> = doc["modules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|module| (module["id"].as_str().unwrap(), module))
+        .collect();
+    // 层级用引用平铺保存；迭代检查父链，允许任意深度但禁止循环封装。
+    let mut checked = HashSet::new();
+    for id in index.keys() {
+        let mut current = *id;
+        let mut chain = HashSet::new();
+        loop {
+            if checked.contains(current) {
+                break;
+            }
+            require(
+                chain.insert(current),
+                "modules.json.modules.parentId 存在循环封装",
+            )?;
+            let parent = index[current]["parentId"].as_str().unwrap();
+            if parent.is_empty() {
+                break;
+            }
+            let container = index
+                .get(parent)
+                .ok_or_else(|| format!("modules.json.modules[{current}].parentId 引用不存在"))?;
+            require(
+                container["subgraph"] == true,
+                &format!("modules.json.modules[{current}].parentId 必须引用封装模块"),
+            )?;
+            current = parent;
+        }
+        checked.extend(chain);
+    }
     let mut connections = HashSet::new();
     for c in doc["connections"].as_array().unwrap() {
         identity(c, &mut connections, "connections.json.connections")?;
+        let scope = c["scopeId"].as_str().unwrap();
+        if !scope.is_empty() {
+            let id = scope;
+            require(
+                index
+                    .get(id)
+                    .is_some_and(|module| module["subgraph"] == true),
+                "connections.json.connections.scopeId 引用不存在的子图",
+            )?;
+        }
         for (end, direction) in [("from", "outputs"), ("to", "inputs")] {
-            let module = doc["modules"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|m| m["id"] == c[end]["moduleId"]);
+            let endpoint = c[end]["moduleId"].as_str().unwrap();
+            let module = index.get(endpoint);
+            // 子图输入在内部充当来源，子图输出在内部充当目标；普通模块仍遵循左右 IO。
+            let boundary = scope == endpoint;
+            let direction = if boundary {
+                if end == "from" { "inputs" } else { "outputs" }
+            } else {
+                direction
+            };
+            require(
+                boundary || module.is_some_and(|m| m["parentId"].as_str() == Some(scope)),
+                &format!("connections.json.connections.{end} 跨越子图边界"),
+            )?;
             require(
                 module.is_some_and(|m| {
                     m[direction]
@@ -237,6 +293,24 @@ mod tests {
         assert!(validate(&mismatch).is_ok());
     }
     #[test]
+    fn fixed_hierarchy_fields_have_one_required_type() {
+        let original = sample();
+        for (part, key) in [
+            ("modules", "parentId"),
+            ("modules", "subgraph"),
+            ("connections", "scopeId"),
+        ] {
+            for invalid in [Value::Null, json!(42), json!([])] {
+                let mut doc = original.clone();
+                doc[part][0][key] = invalid;
+                assert!(validate(&doc).is_err(), "{part}.{key} 必须拒绝错误类型");
+            }
+            let mut doc = original.clone();
+            doc[part][0].as_object_mut().unwrap().remove(key);
+            assert!(validate(&doc).is_err(), "{part}.{key} 必须存在");
+        }
+    }
+    #[test]
     fn roundtrip_preserves_content_and_unknown_fields() {
         let mut doc = sample();
         doc["modules"][0]["future"] = json!({"animal": [1, "cat"]});
@@ -250,6 +324,36 @@ mod tests {
             assert_eq!(doc[part], reopened[part]);
         }
         assert_eq!(reopened["fileRoots"]["modules"]["extra"], true);
+    }
+    // 子图接口在内部反向使用，文件往返保持层级和跨界转接关系。
+    #[test]
+    fn validates_subgraph_scopes_and_deep_hierarchy() {
+        let port =
+            json!({"id":"p","name":"p","typeId":"t","color":"","comment":"","extensions":{}});
+        let mut doc = json!({"types":[{"id":"t","name":"t","color":"","extensions":{}}],"modules":[],"layout":[],"connections":[]});
+        for i in 0..2000 {
+            let id = i.to_string();
+            doc["modules"].as_array_mut().unwrap().push(json!({"id":id,"name":id,"comment":"","extensions":{},"inputs":[port.clone()],"outputs":[],"subgraph":true,"parentId":if i==0 {json!("")}else{json!((i-1).to_string())}}));
+            doc["layout"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"moduleId":id,"position":{"x":0,"y":0}}));
+        }
+        doc["connections"] = json!([{"id":"bridge","scopeId":"0","from":{"moduleId":"0","portId":"p"},"to":{"moduleId":"1","portId":"p"},"comment":""}]);
+        validate(&doc).unwrap();
+        let reopened = Snapshot::from_bytes(encode(&doc).unwrap()).unwrap().content;
+        for part in PARTS {
+            assert_eq!(doc[part], reopened[part]);
+        }
+        let mut broken = doc.clone();
+        broken["connections"][0]["scopeId"] = json!("");
+        assert!(validate(&broken).is_err());
+        broken = doc.clone();
+        broken["modules"][0]["parentId"] = json!("1999");
+        assert!(validate(&broken).is_err());
+        broken = doc;
+        broken["modules"][0]["subgraph"] = json!(false);
+        assert!(validate(&broken).is_err());
     }
     #[test]
     fn rejects_broken_container() {
