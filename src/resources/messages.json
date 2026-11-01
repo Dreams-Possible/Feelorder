@@ -86,5 +86,18 @@
   "subgraphOutput": "输出接口",
   "subgraphInterfaces": "编辑接口",
   "wrappedModules": "已封装所选模块，双击可进入子图。",
-  "unwrappedModules": "已解封装，模块与连接已还原到当前图。"
+  "unwrappedModules": "已解封装，模块与连接已还原到当前图。",
+  "dataTypes": "数据类型",
+  "addDataType": "新增类型",
+  "unnamedDataType": "未命名类型",
+  "emptyDataTypes": "当前文档还没有数据类型，请先新增。",
+  "dataTypeName": "类型名称",
+  "dataTypeColor": "类型颜色",
+  "defaultTypeColor": "不指定颜色（使用默认灰色）",
+  "dataTypeId": "类型标识",
+  "dataTypeUsage": "当前被 {count} 个端口引用",
+  "dataTypeInUse": "此类型正在使用，请先修改引用端口的数据类型，再删除。",
+  "deleteDataType": "删除类型",
+  "newDataTypeName": "新类型",
+  "connectionHitLabel": "右键编辑连接 {id}"
 }

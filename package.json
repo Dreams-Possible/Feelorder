@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "check:ports": "node scripts/check-port-creation.mjs",
     "check:canvas": "node scripts/check-canvas.mjs",
-    "check:subgraphs": "node scripts/check-subgraphs.mjs"
+    "check:subgraphs": "node scripts/check-subgraphs.mjs",
+    "check:edges": "node scripts/check-edge-clipping.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

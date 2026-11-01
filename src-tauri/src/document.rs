@@ -231,8 +231,12 @@ fn decode(bytes: &[u8]) -> Result<Value> {
             .map_err(|e| e.to_string())?
             .read_to_string(&mut text)
             .map_err(|e| e.to_string())?;
-        let root: Value = serde_json::from_str(&text).map_err(|e| format!("{name}: {e}"))?;
-        doc[part] = root[part].clone();
+        let mut root: Value = serde_json::from_str(&text).map_err(|e| format!("{name}: {e}"))?;
+        // 主数组转移到唯一编辑数据中；fileRoots 只携带根级扩展，避免 IPC 重复整份文档。
+        doc[part] = root
+            .as_object_mut()
+            .and_then(|object| object.remove(part))
+            .unwrap_or(Value::Null);
         roots[part] = root;
     }
     validate(&doc)?;
@@ -313,6 +317,12 @@ mod tests {
     #[test]
     fn roundtrip_preserves_content_and_unknown_fields() {
         let mut doc = sample();
+        for part in PARTS {
+            assert!(
+                doc["fileRoots"][part].get(part).is_none(),
+                "主数组只保留一份"
+            );
+        }
         doc["modules"][0]["future"] = json!({"animal": [1, "cat"]});
         doc["fileRoots"]["modules"]["extra"] = json!(true);
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../temp/backend-tests");

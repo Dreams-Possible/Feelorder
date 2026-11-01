@@ -35,7 +35,16 @@
     "gridSize": 1,
     "connectionRadius": 32,
     "overviewMaxZoom": 1,
-    "minGridScreenGap": 8
+    "minGridScreenGap": 8,
+    "maxEdgePixelRatio": 2,
+    "edgeClipPadding": 12,
+    "edgeClipTolerance": 0.25,
+    "edgeClipMaxDepth": 20,
+    "edgeBackwardControlScale": 6.25,
+    "edgeHitWidth": 20,
+    "edgeStrokeWidth": 2,
+    "selectedEdgeStrokeWidth": 3,
+    "edgeLabelSize": 12
   },
   "defaultPortColor": "#9ca3af",
   "settingsPollMs": 1000,

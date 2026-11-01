@@ -6,13 +6,15 @@ import { ReactFlow, Controls, MiniMap, ReactFlowProvider, type Connection as Flo
 import '@xyflow/react/dist/style.css';
 import { wrapSelection, unwrapModule, descendants, parentOf } from './editor/subgraphs';
 import { indexModules, indexConnections, indexLayout, projectModules, projectConnections, projectPositions, applyPositions, scopeTrail, type Position } from './editor/subgraphView';
+import { EdgeLayer } from './editor/EdgeLayer';
 import { CanvasBackground } from './editor/CanvasBackground';
 import { ContractNode, type ContractNodeType } from './editor/ContractNode';
 import { SearchSidebar } from './editor/SearchSidebar';
 import { useReactFlow } from '@xyflow/react';
 import { PropertyWindow } from './editor/PropertyWindow';
+import { TypeManager } from './editor/TypeManager';
 import { Properties } from './editor/Properties';
-import { createModule, createPort, newId, registerIdentities, type ContractDocument, type Module } from './editor/model';
+import { createModule, createPort, newId, registerIdentities, type ContractDocument, type Module, type DataType } from './editor/model';
 import './theme/themes.css';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
 import './App.css';
@@ -42,7 +44,7 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
   }, []);
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   // 选择事件也会由拖动触发；只有显式点击才指定浮窗编辑目标。
-  const [editingTarget, setEditingTarget] = useState<{ kind: 'module' | 'edge'; id: string } | null>(null);
+  const [editingTarget, setEditingTarget] = useState<{ kind: 'module' | 'edge' | 'types'; id: string } | null>(null);
   const [notice, setNotice] = useState(initialWarnings.length ? initialWarnings.join('；') : text('message001'));
   const [dirty, setDirty] = useState(false);
   const [path, setPath] = useState(initialPath);
@@ -129,7 +131,17 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
       style: {stroke: valid ? 'var(--edge)' : 'var(--warning)', strokeWidth: selectedEdge === c.id ? 3 : 2},
       labelStyle: {fill: 'var(--warning)'}, labelBgStyle: {fill: 'var(--panel)'}};
   }), [scopeConnections, moduleIndex, selectedEdge]);
+  // React Flow 保留连接模型供删除和新建使用，绘制交给有界连线层。
+  const engineEdges=useMemo(()=>edges.map(edge=>({...edge,hidden:true})),[edges]);
+  const selectEdge=useCallback((id:string)=>{setSelectedIds([]);setSelectedEdge(id);setSelectedId(null);setEditingTarget({kind:'edge',id});},[]);
+  // 可见性由连线层判断；失去选择资格只关闭连接属性，不影响其他编辑目标。
+  const clearEdgeSelection=useCallback(()=>{setSelectedEdge(null);setEditingTarget(current=>current?.kind==='edge'?null:current);},[]);
   const mismatchCount = edges.filter(e => e.label).length;
+  // 两端都为简框时仅绘制；详细端点或选中连线在有界 SVG 中保留交互。
+  const displayEdges=useMemo(()=>{
+    const compact=new Set([...definitions].filter(([,node])=>needsCompactNode(node.width,node.height,detailLevel)).map(([id])=>id));
+    return edges.map(edge=>({...edge,hidden:!edge.selected&&compact.has(edge.source)&&compact.has(edge.target)}));
+  },[edges,definitions,detailLevel]);
 
   // 连接资格只取决于输出/输入端口存在且类型 ID 相同。
   function canConnect(c: FlowConnection | Edge) {
@@ -238,6 +250,22 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
     if (!selected) return;
     change(doc => ({ ...doc, modules: doc.modules.map(m => m.id === selected.id ? { ...m, inputs: m.inputs.filter(p => p.id !== id), outputs: m.outputs.filter(p => p.id !== id) } : m), connections: doc.connections.filter(c => !(c.from.moduleId === selected.id && c.from.portId === id) && !(c.to.moduleId === selected.id && c.to.portId === id)) }));
   }
+  // 类型引用统计覆盖整份文档，含所有封装层级；布局移动不重算。
+  const typeUsage=useMemo(()=>{
+    const usage=new Map<string,number>();
+    for(const module of document.modules)for(const port of [...module.inputs,...module.outputs])usage.set(port.typeId,(usage.get(port.typeId)??0)+1);
+    return usage;
+  },[document.modules]);
+  function addType() {
+    const type:DataType={id:newId(),name:text('newDataTypeName'),color:'',extensions:{}};
+    change(doc=>({...doc,types:[...doc.types,type]}));return type.id;
+  }
+  function updateType(type:DataType) {change(doc=>({...doc,types:doc.types.map(item=>item.id===type.id?type:item)}));}
+  function removeType(id:string) {
+    // 操作层再次检查引用，保持保存结果满足后端有效性校验。
+    if(typeUsage.get(id))return;
+    change(doc=>({...doc,types:doc.types.filter(type=>type.id!==id)}));
+  }
   // 页面由工具栏、模块导航、画布、属性区域和状态栏组成。
   return <div className="editor">
     <header className="app-header">
@@ -247,6 +275,7 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
       <button disabled={busy} onClick={() => void save()}>{text('message010')}</button>
       <button disabled={busy} onClick={() => void save(true)}>{text('message011')}</button>
       <button disabled={busy} onClick={() => void leave(onClose)}>{text('message012')}</button>
+      <button disabled={busy} onClick={()=>setEditingTarget(current=>current?.kind==='types'?null:{kind:'types',id:'types'})}>{text('dataTypes')}</button>
       <button className="primary-button" disabled={busy} onClick={addModule}>{text('message013')}</button>
     </header>
     <div className="workspace" inert={busy}>
@@ -262,11 +291,10 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
         </nav>
         <div className="canvas-heading"><div><h1>{text('message014')}</h1><span>{text('message015')}</span></div><span className="view-label">{text('message016')}</span></div>
         {/* 重复点击当前编辑模块关闭浮窗，点击其他模块切换编辑目标。 */}
-        <ReactFlow<ContractNodeType> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
+        <ReactFlow<ContractNodeType> nodes={nodes} edges={engineEdges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
           onNodeClick={(_, node) => { const id=view.boundaries.has(node.id)?scopeId:node.id; setSelectedId(id); setSelectedEdge(null); setEditingTarget(current=>current?.kind==='module'&&current.id===id?null:{kind:'module',id}); }}
           onNodeDoubleClick={(_,node)=>{if(node.data.module.subgraph)openScope(node.id);}}
           onNodeDragStart={() => setEditingTarget(null)}
-          onEdgeClick={(_, edge) => { setSelectedIds([]); setSelectedEdge(edge.id); setSelectedId(null); setEditingTarget({ kind: 'edge', id: edge.id }); }}
           onPaneClick={() => { setSelectedIds([]); setSelectedId(null); setSelectedEdge(null); setEditingTarget(null); }}
           onConnect={connect} isValidConnection={canConnect} connectionRadius={ui.canvas.connectionRadius}
           onConnectEnd={(_, state) => { if (!state.isValid) setNotice(text('message017')); }}
@@ -274,14 +302,15 @@ function Editor({ initialDocument, initialPath, initialWarnings, onOpen, onClose
           onEdgesDelete={edges => { change(doc => ({ ...doc, connections: doc.connections.filter(c => !edges.some(e => e.id === c.id)) })); setSelectedEdge(null); }}
           multiSelectionKeyCode={['Control','Meta']} selectionKeyCode="Shift" onlyRenderVisibleElements onMoveEnd={onMoveEnd} fitViewOptions={fitViewOptions} minZoom={minZoom} maxZoom={ui.canvas.maxZoom} colorMode={resolved} deleteKeyCode={deleteKeys}>
           <CanvasBackground />
+          <EdgeLayer nodes={nodes} edges={displayEdges} theme={resolved} select={selectEdge} clearSelection={clearEdgeSelection}/>
           <Controls showInteractive={false} fitViewOptions={fitViewOptions} />
           <MiniMap nodeColor="var(--miniNode)" maskColor="var(--miniMask)" pannable zoomable />
         </ReactFlow>
         <div className="canvas-hint">{text('message018')}</div>
       </main>
       {/* 浮窗只展示点击指定且仍被选中的对象；关闭浮窗保留画布选择。 */}
-      {((editingTarget?.kind === 'module' && selected?.id === editingTarget.id) || (editingTarget?.kind === 'edge' && selectedEdge === editingTarget.id)) && <PropertyWindow key={editingTarget.id} close={() => setEditingTarget(null)}>
-        {selected ? <Properties key={selected.id} module={selected} types={document.types} update={update} addPort={addPort} removePort={removePort} removeModule={() => removeModules([selected.id])} /> : selectedEdge ? <><div className="inspector-heading">{text('message019')}</div><div className="inspector-body"><p>{text('message020')}</p><details className="secondary-settings"><summary>{text('message021')}</summary><label>{text('message022')}<textarea value={document.connections.find(c => c.id === selectedEdge)?.comment ?? ''} onChange={e => change(doc => ({ ...doc, connections: doc.connections.map(c => c.id === selectedEdge ? { ...c, comment: e.target.value } : c) }))} /></label></details><button className="delete-button" onClick={() => { change(doc => ({ ...doc, connections: doc.connections.filter(c => c.id !== selectedEdge) })); setSelectedEdge(null); }}>{text('message023')}</button></div></> : null}
+      {((editingTarget?.kind === 'types') || (editingTarget?.kind === 'module' && selected?.id === editingTarget.id) || (editingTarget?.kind === 'edge' && selectedEdge === editingTarget.id)) && <PropertyWindow key={editingTarget.id} close={() => setEditingTarget(null)}>
+        {editingTarget.kind==='types'?<TypeManager types={document.types} usage={typeUsage} add={addType} update={updateType} remove={removeType}/>:selected ? <Properties key={selected.id} module={selected} types={document.types} update={update} addPort={addPort} removePort={removePort} removeModule={() => removeModules([selected.id])} /> : selectedEdge ? <><div className="inspector-heading">{text('message019')}</div><div className="inspector-body"><p>{text('message020')}</p><details className="secondary-settings"><summary>{text('message021')}</summary><label>{text('message022')}<textarea value={document.connections.find(c => c.id === selectedEdge)?.comment ?? ''} onChange={e => change(doc => ({ ...doc, connections: doc.connections.map(c => c.id === selectedEdge ? { ...c, comment: e.target.value } : c) }))} /></label></details><button className="delete-button" onClick={() => { change(doc => ({ ...doc, connections: doc.connections.filter(c => c.id !== selectedEdge) })); setSelectedEdge(null); }}>{text('message023')}</button></div></> : null}
       </PropertyWindow>}
     </div>
     <footer className="statusbar"><span className={mismatchCount ? 'status-warning' : ''}><i />{mismatchCount ? mismatchCount + text('message024') : text('message025')}</span><span className="notice" role="status">{notice}</span><span>{document.modules.length}{text('message026')}{document.connections.length}{text('message027')}</span><span>{busy ? text('message028') : dirty ? text('message029') : path ? text('message030') : text('message031')}</span></footer>

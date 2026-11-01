@@ -373,13 +373,13 @@ inputs 和 outputs 中每个端口对象使用相同字段。以下路径中的 
 | document.connections | 数组 | connections.json 的 connections 数组。 |
 | document.layout | 数组 | layout.json 的 layout 数组。 |
 | document.types | 数组 | types.json 的 types 数组。 |
-| document.fileRoots | 对象 | 后端随文档携带的原始文件根对象集合，用于保存时保留根级额外字段。前端整体传回。 |
-| document.fileRoots.modules | 对象 | modules.json 原始根对象。保存时用 document.modules 更新其中 modules 字段。 |
-| document.fileRoots.connections | 对象 | connections.json 原始根对象。保存时用 document.connections 更新其中 connections 字段。 |
-| document.fileRoots.layout | 对象 | layout.json 原始根对象。保存时用 document.layout 更新其中 layout 字段。 |
-| document.fileRoots.types | 对象 | types.json 原始根对象。保存时用 document.types 更新其中 types 字段。 |
+| document.fileRoots | 对象 | 后端随文档携带的根级额外字段集合，四个主数组独立存放，前端整体传回。 |
+| document.fileRoots.modules | 对象 | modules.json 根级额外字段对象。读取时移出 modules 主数组，保存时重新填入 document.modules。 |
+| document.fileRoots.connections | 对象 | connections.json 根级额外字段对象。读取时移出 connections 主数组，保存时重新填入 document.connections。 |
+| document.fileRoots.layout | 对象 | layout.json 根级额外字段对象。读取时移出 layout 主数组，保存时重新填入 document.layout。 |
+| document.fileRoots.types | 对象 | types.json 根级额外字段对象。读取时移出 types 主数组，保存时重新填入 document.types。 |
 
-fileRoots 是命令载荷中的保留信息，写入 ZIP 时仍生成四个根文件。前端编辑使用 document 的四个数组；fileRoots 中对应数组可以保留加载时的快照，保存时以当前四个数组覆盖。
+fileRoots 是命令载荷中的保留信息，写入 ZIP 时仍生成四个根文件。前端编辑使用 document 的四个数组；fileRoots 中不重复携带主数组，保存时向各根对象填入当前四个数组。
 
 ## 日志 JSON 行字段
 
@@ -420,3 +420,38 @@ Storage::record 统一写入并刷新。前端未捕获错误与 Promise 拒绝�
 | unwrappedModules | 字符串 | 解封装完成后的状态通知。 |
 
 层级导航、选择集合、左右接口虚拟身份和计算得到的接口位置仅保存在当前前端会话中。切换层级不修改文档。持久化内容为四个 JSON 数组中的真实模块、连线、坐标和类型。
+
+## 数据类型编辑文案
+
+以下字段属于 src/resources/messages.json，类型均为字符串。类型编辑继续使用现有 types.json 字段及 document_save 命令，引用统计只保存在前端内存中。
+
+| 字段 | JSON 类型 | 职责与含义 |
+| --- | --- | --- |
+| dataTypes | 字符串 | 工具栏数据类型入口与管理浮窗标题。 |
+| addDataType | 字符串 | 新增类型按钮文案。 |
+| unnamedDataType | 字符串 | 类型名称为空时的目录显示文字。 |
+| emptyDataTypes | 字符串 | 文档类型目录为空时的引导文字。 |
+| dataTypeName | 字符串 | 类型名称输入框标签。 |
+| dataTypeColor | 字符串 | 类型颜色折叠区标题和颜色输入框无障碍名称。 |
+| defaultTypeColor | 字符串 | 清空类型颜色、采用默认灰色的操作文案。 |
+| dataTypeId | 字符串 | 类型稳定 ID 的只读展示区标题。 |
+| dataTypeUsage | 字符串 | 类型引用数量提示，{count} 替换为整份文档引用此类型的端口数量。 |
+| dataTypeInUse | 字符串 | 类型被引用而无法删除时的提示。 |
+| deleteDataType | 字符串 | 删除未引用类型的按钮文案。 |
+| newDataTypeName | 字符串 | 新建类型的默认显示名称。 |
+
+## 连线绘制与裁剪配置
+
+| 字段 | JSON 类型 | 职责与含义 |
+| --- | --- | --- |
+| canvas.maxEdgePixelRatio | 数字 | editor-ui.json 中连线位图的设备像素比例上限。实际采用设备比例与此值的较小值，缓冲宽高为窗口逻辑尺寸乘该比例后向上取整。 |
+
+| canvas.edgeClipPadding | 数字 | 曲线裁剪区域在窗口四周扩出的逻辑像素数，实际显示面仍裁剪到窗口边界。 |
+| canvas.edgeClipTolerance | 数字 | 边界细分的屏幕坐标容差，单位为逻辑像素。细小边界片段由窗口显示面执行最终裁切。 |
+| canvas.edgeClipMaxDepth | 数字 | 单条曲线在边界处细分的最大深度，限制计算量。 |
+| canvas.edgeBackwardControlScale | 数字 | 反向水平连接的控制点偏移系数，乘水平反向距离的平方根，保持既有贝塞尔形状。 |
+| canvas.edgeHitWidth | 数字 | 详细连线透明命中路径的宽度，单位为窗口逻辑像素。 |
+| canvas.edgeStrokeWidth | 数字 | 普通连线在画布坐标中的线宽，显示时乘缩放倍率。 |
+| canvas.selectedEdgeStrokeWidth | 数字 | 选中连线在画布坐标中的线宽，同时用于键盘焦点细线的窗口像素线宽。 |
+| canvas.edgeLabelSize | 数字 | 类型不匹配连线的提示文字大小，单位为窗口逻辑像素。 |
+| connectionHitLabel | 字符串 | messages.json 中连线右键编辑入口的无障碍名称，{id} 替换为连接 ID。 |

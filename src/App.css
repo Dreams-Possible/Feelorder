@@ -629,3 +629,20 @@ label input,label textarea,label select {
 /* 子图边界采用轻量轮廓，端口方向由内部视角决定。 */
 .contract-node.interface-node { background:var(--canvas); border-style:dashed; }
 .contract-node.interface-node header { color:var(--subtle); }
+/* 数据类型目录与属性编辑使用同一浮窗，长列表可换行，保持窄窗可操作。 */
+.type-list { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px; }
+.type-list button { display:flex; align-items:center; gap:7px; max-width:100%; overflow-wrap:anywhere; }
+.type-list button[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.type-list .port-dot { flex-shrink:0; margin:0; }
+.type-properties { display:flex; flex-direction:column; gap:14px; }
+.type-properties>label { display:flex; flex-direction:column; gap:6px; }
+/* 连线位图占用当前窗口大小，由独立命中层处理选择。 */
+.overview-edges { position:absolute; top:0; left:0; z-index:1; pointer-events:none; }
+/* 连线位于节点下方；绘制面与命中 SVG 都裁剪在实际窗口，只有命中路径接收指针。 */
+.edge-layer { position:absolute; top:0; left:0; transform-origin:0 0; overflow:hidden; z-index:-1; pointer-events:none; }
+.edge-hit-layer { position:absolute; top:0; left:0; z-index:2; overflow:hidden; pointer-events:none; }
+/* 鼠标和键盘焦点都关闭浏览器 SVG 外轮廓；宽热区始终透明，左键仍可平移画布。 */
+.edge-hit-path,.edge-hit-path:focus,.edge-hit-path:focus-visible { fill:none; stroke:transparent; outline:none; pointer-events:stroke; cursor:context-menu; }
+/* 单独细线只提示当前键盘焦点，不改变命中范围，也不拦截任何指针事件。 */
+.edge-focus-path { fill:none; stroke:transparent; pointer-events:none; }
+.edge-hit-path:focus-visible + .edge-focus-path { stroke:var(--accent); }
