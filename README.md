@@ -1,7 +1,25 @@
-# Tauri + React + Typescript
+# Feelorder
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Feelorder 是一个系统逻辑契约文档的可视化桌面编辑器。用户通过模块、端口、连接和属性编辑管理系统结构，编辑结果遵循项目定义的文档格式。
 
-## Recommended IDE Setup
+技术栈：Tauri 2 + React + TypeScript + React Flow；Rust 负责本地文件读写与桌面端能力。
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+## 开发运行
+
+```bash
+npm run tauri dev
+```
+
+启动带桌面窗口的开发环境。
+
+## 构建安装包
+
+```bash
+npm run tauri build
+```
+
+构建完成后，安装包位于 `src-tauri/target/release/bundle/`。
+
+## 文档
+
+项目设计文档见 [docs/](docs/README.md)。
