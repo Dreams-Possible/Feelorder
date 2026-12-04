@@ -1,0 +1,40 @@
+.activity-bar {
+  flex-direction: column; /* 把顶部和底部入口组沿竖直方向排列。 */
+  padding: calc(var(--activity-bar-lane) / 2 - var(--ui-border-width)); /* VS Code 将 8px 预留空间均分，扣除边框后每侧给按钮留 3px。 */
+  background: var(--frame-background); /* 与主侧栏共用底色，让展开后的容器连成一体。 */
+}
+
+.activity-bar-group-top,
+.activity-bar-group-bottom {
+  display: flex; /* 让组内按钮沿横轴填满活动栏。 */
+  flex-direction: column; /* 按注册顺序从上到下排列入口。 */
+  gap: var(--activity-bar-item-gap); /* 按普通浮动布局的固定间隔区分相邻入口。 */
+}
+
+.activity-bar-group-bottom {
+  margin-top: auto; /* 用剩余纵向空间把这一组推到活动栏底端。 */
+}
+
+.activity-bar-button {
+  display: grid; /* 让图标独占布局单元，避免行内 SVG 受文字基线影响。 */
+  place-items: center; /* 让图标在按钮的水平和竖直方向都居中。 */
+  aspect-ratio: 1; /* 高度跟随活动栏内宽，方形按钮让图标四面留白相等。 */
+  padding: 0; /* 去掉原生按钮横竖不等的内边距。 */
+  border: 0; /* 去掉原生按钮边框，使入口融入活动栏。 */
+  background: transparent; /* 沿用活动栏底色。 */
+  color: var(--activity-bar-inactive-foreground); /* 未选中图标使用较弱的前景色，仍能在活动栏底色上辨识。 */
+}
+
+.activity-bar-button[aria-pressed="true"] {
+  color: var(--activity-bar-active-foreground); /* 用活动栏选中前景色标明当前入口。 */
+}
+
+.activity-bar-icon {
+  display: grid; /* 让底板尺寸由 SVG 和留白确定，不受文字基线影响。 */
+  padding: var(--activity-bar-indicator-padding); /* 根据图标和浮动底板的尺寸差对称补齐留白。 */
+}
+
+.activity-bar-button[aria-pressed="true"] > .activity-bar-icon {
+  background: var(--activity-bar-active-background); /* 叠加 Dark Modern 的普通浮动选中底色。 */
+  border-radius: var(--small-control-radius); /* 按 VS Code 浮动图标的较小圆角裁出选中底板。 */
+}

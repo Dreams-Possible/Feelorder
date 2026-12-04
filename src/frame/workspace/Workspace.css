@@ -1,0 +1,40 @@
+.workspace {
+  height: 100%; /* 填满外层分栏的工作区窗格 */
+  min-height: 0; /* 允许分栏在窗格中收缩 */
+  background: var(--frame-background); /* 让窗格间隙融入与标题栏相连的框架底色。 */
+}
+
+.workspace-split {
+  --separator-border: transparent; /* 窗格边框已区分区域，分隔条只保留拖动功能。 */
+}
+
+.workspace-pane > .container {
+  margin: 0 0 var(--floating-edge-margin) var(--workspace-pane-gap); /* 按普通浮动布局贴合上方标题栏，底部留到状态栏的距离，横向接缝由后方窗格提供。 */
+  height: calc(100% - var(--floating-edge-margin)); /* 从可用工作区高度扣除底部留白，浮动侧栏随窗口撑满纵向。 */
+  border: var(--ui-border-width) solid var(--divider-color); /* 沿用框架分隔线颜色，以浮动卡片边线区分同底色区域。 */
+  border-radius: var(--workspace-pane-radius); /* 独立窗格的四个外角使用同一圆角。 */
+  overflow: hidden; /* 裁掉突出圆角的内容和背景，使外框轮廓完整。 */
+}
+
+.workspace-activity-pane > .container {
+  margin-left: var(--floating-edge-margin); /* 活动栏位于工作区左沿，使用固定外沿留白，避免侧栏开合时移动。 */
+}
+
+.workspace-secondary-pane > .container,
+.workspace[data-secondary-sidebar-open="false"] .workspace-editor-pane > .container {
+  margin-right: var(--floating-edge-margin); /* 最右侧可见窗格补齐窗口右侧的浮动外沿留白。 */
+}
+
+.workspace-primary-pane > .container {
+  padding: var(--workspace-content-padding); /* 给主侧栏内容与卡片边框保留内边距。 */
+}
+
+.workspace[data-primary-sidebar-open="true"] .workspace-activity-pane > .container {
+  border-radius: var(--workspace-pane-radius) 0 0 var(--workspace-pane-radius); /* 左半的外角保留圆角，接缝两角拉直。 */
+}
+
+.workspace[data-primary-sidebar-open="true"] .workspace-primary-pane > .container {
+  margin-left: 0; /* 主侧栏让出接缝，直接接到固定宽度的活动栏上。 */
+  border-left: 0; /* 接缝处由活动栏画一条边框，避免双线。 */
+  border-radius: 0 var(--workspace-pane-radius) var(--workspace-pane-radius) 0; /* 右半只保留外侧的两个圆角。 */
+}
