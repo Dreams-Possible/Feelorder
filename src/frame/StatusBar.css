@@ -1,0 +1,17 @@
+.container.status-bar {
+    flex: 0 0 22px; /* 22px：VS Code statusbarpart.css 中 .statusbar 的高度 */
+    height: 22px; /* 覆盖 .container 的 height: 100% */
+    align-items: center; /* 条目垂直居中 */
+    justify-content: space-between; /* 左右两组 */
+    padding: 0 8px; /* 8px = 0.5rem（4px 网格） */
+    background: #181818; /* VS Code Dark Modern statusBar.background */
+    color: #cccccc; /* VS Code Dark Modern statusBar.foreground */
+    font-size: 12px; /* Windows 10 默认 9pt = 12px */
+}
+
+.status-bar-group-left,
+.status-bar-group-right {
+    display: flex; /* 条目横向排列 */
+    flex-direction: row; /* 从左到右 */
+    align-items: center; /* 条目垂直居中 */
+}

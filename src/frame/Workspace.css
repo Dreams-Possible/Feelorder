@@ -1,0 +1,46 @@
+.workspace {
+  height: 100%; /* 填满外层分栏的工作区窗格 */
+  min-height: 0; /* 允许分栏在窗格中收缩 */
+}
+
+.workspace-split {
+  --separator-border: #2b2b2b; /* Allotment 分隔线颜色，对齐 VS Code */
+}
+
+.container {
+  display: flex; /* 区域内部使用 flex 布局 */
+  height: 100%; /* 填满所在窗格 */
+  min-width: 0; /* 允许 flex 子项收缩 */
+  min-height: 0;
+}
+
+.activity-bar {
+  flex-direction: column; /* 上下两组纵向排列 */
+  align-items: center; /* 条目水平居中 */
+  background: #181818; /* VS Code Dark Modern activityBar.background */
+}
+
+.activity-bar-group-top,
+.activity-bar-group-bottom {
+  display: flex; /* 组内条目纵向排列 */
+  flex-direction: column; /* 从上到下 */
+  align-items: center;
+}
+
+.activity-bar-group-bottom {
+  margin-top: auto; /* 贴到活动栏底部；组内仍从上到下 */
+}
+
+.primary-sidebar {
+  flex-direction: column; /* 视图纵向排列 */
+  background: #181818; /* VS Code Dark Modern sideBar.background */
+}
+
+.editor {
+  background: #1f1f1f; /* VS Code Dark Modern editor.background */
+}
+
+.secondary-sidebar {
+  flex-direction: column; /* 视图纵向排列 */
+  background: #181818; /* VS Code Dark Modern sideBar.background */
+}
