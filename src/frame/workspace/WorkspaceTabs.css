@@ -1,0 +1,65 @@
+.workspace-tabs {
+  display: flex; /* 将切换入口排列在同一行。 */
+  padding-inline-end: var(--connected-tab-shoulder-radius); /* 给末尾标签的右侧弧线留出空间，首项直接从侧栏左边开始。 */
+  overflow-x: auto; /* 空间不足时允许横向滚动到其余标签。 */
+  background: var(--workspace-tab-strip-background); /* 让未选标签和标签条两端共用所在区域的底色。 */
+  box-shadow: inset 0 calc(-1 * var(--ui-border-width)) var(--divider-color); /* 用与标签边框相同的线宽画底边，允许选中标签覆盖它。 */
+}
+
+.workspace-tab {
+  font: inherit; /* 沿用界面字体，避免出现原生按钮字形。 */
+  font-size: var(--compact-font-size); /* 和标题栏菜单、状态栏使用相同的紧凑字号。 */
+  min-height: var(--workspace-tab-min-height); /* 辅助侧栏和编辑区共用浮动标签行高度。 */
+  border: var(--ui-border-width) solid transparent; /* 预留选中标签边框，切换时按钮尺寸不变。 */
+  border-top: 0; /* 标签顶部和侧栏共用外框上沿，避免叠出一条平行的边线。 */
+  border-radius: var(--connected-tab-radius) var(--connected-tab-radius) 0 0; /* 顶部使用普通连接式标签的圆角，底边与内容相接。 */
+  background: transparent; /* 未选中标签露出标签条底色。 */
+  color: var(--description-foreground); /* 未选标签使用较弱的前景色，突出当前视图。 */
+  white-space: nowrap; /* 标签保持单行，由标签条处理横向空间不足的情况。 */
+}
+
+button.workspace-tab {
+  padding: 0 var(--workspace-tab-inline-padding); /* 辅助侧栏标签自身就是一个按钮，横向留白由按钮提供。 */
+}
+
+.workspace-tab:is([aria-pressed="true"], [data-active="true"]) {
+  position: relative; /* 两侧的过渡圆角以选中标签为定位基准。 */
+  background: var(--workspace-tab-surface); /* 用与内容区相同的底色覆盖分隔线，让两块区域连在一起。 */
+  color: inherit; /* 选中入口使用界面的常规前景色。 */
+  border-color: var(--divider-color) var(--divider-color) var(--workspace-tab-surface); /* 描出选中标签的两侧，底边用内容底色盖住分隔线。 */
+}
+
+.workspace-tab:is([aria-pressed="true"], [data-active="true"]):first-child {
+  border-inline-start-color: transparent; /* 首项与外框共用左边线，保留占位以固定文字位置。 */
+  border-start-start-radius: 0; /* 首项的左上角由侧栏外框裁出，避免里面再叠一个圆角。 */
+}
+
+.workspace-tab:is([aria-pressed="true"], [data-active="true"]):not(:first-child)::before,
+.workspace-tab:is([aria-pressed="true"], [data-active="true"])::after {
+  content: ""; /* 在选中标签离开外框的边上生成内凹圆角，将标签接到底部分隔线。 */
+  position: absolute; /* 圆角叠在标签条上，切换时不挤动旁边的标签。 */
+  bottom: calc(-1 * var(--ui-border-width)); /* 越过按钮预留边框，对齐标签条的底部分隔线。 */
+  width: var(--connected-tab-shoulder-radius); /* 下方过渡的宽度跟随连接式标签的下侧圆角。 */
+  height: var(--connected-tab-shoulder-radius); /* 使用与宽度相同的尺寸，保留四分之一圆的形状。 */
+  pointer-events: none; /* 保留相邻标签边缘的点击区域。 */
+}
+
+.workspace-tab:is([aria-pressed="true"], [data-active="true"]):not(:first-child)::before {
+  right: 100%; /* 覆盖选中标签左边框的最后一小段，让弧线替代露出的竖线。 */
+  background: radial-gradient(
+    circle at top left,
+    transparent var(--connected-tab-radius),
+    var(--divider-color) var(--connected-tab-radius) var(--connected-tab-shoulder-radius),
+    var(--workspace-tab-surface) var(--connected-tab-shoulder-radius)
+  ); /* 左下内凹角画出与标签边框等宽的弧线，圆弧下方接内容底色。 */
+}
+
+.workspace-tab:is([aria-pressed="true"], [data-active="true"])::after {
+  left: 100%; /* 覆盖选中标签右边框的最后一小段，让弧线替代露出的竖线。 */
+  background: radial-gradient(
+    circle at top right,
+    transparent var(--connected-tab-radius),
+    var(--divider-color) var(--connected-tab-radius) var(--connected-tab-shoulder-radius),
+    var(--workspace-tab-surface) var(--connected-tab-shoulder-radius)
+  ); /* 镜像左侧的弧线，让右下角同样平滑接到底部分隔线。 */
+}

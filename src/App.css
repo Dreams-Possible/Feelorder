@@ -14,18 +14,9 @@ body,
 }
 
 body {
-  margin: 0; /* 浏览器默认外边距 8px，去掉后窗口铺满 */
-  background: #1e1e1e; /* #1e1e1e：VS Code Dark Modern 编辑器背景 */
-  color: #cccccc; /* #cccccc：VS Code Dark Modern 默认前景 */
+  margin: 0; /* 清除浏览器默认外边距，使工作区铺满窗口。 */
+  background: var(--editor-background); /* 让页面底色与编辑区贯通。 */
+  color: var(--foreground); /* 为应用正文提供可继承的默认文字色。 */
 }
 
-.app {
-  display: flex; /* 子节点使用 flex 布局 */
-  flex-direction: column; /* 标题栏在上、内容区在下 */
-  height: 100%; /* 铺满窗口高度 */
-}
 
-.content {
-  flex: 1; /* 占满标题栏之外的剩余空间 */
-  padding: 1rem; /* 1rem = 16px（默认根字号） */
-}

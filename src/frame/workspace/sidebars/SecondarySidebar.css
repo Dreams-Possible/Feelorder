@@ -1,0 +1,10 @@
+.secondary-sidebar {
+  --workspace-tab-surface: var(--frame-background); /* 选中标签与侧栏内容使用同一底色。 */
+  --workspace-tab-strip-background: var(--editor-background); /* 辅助侧栏标签条使用稍亮的底色，与内容区分。 */
+  flex-direction: column; /* 把视图切换按钮放在内容上方。 */
+  background: var(--workspace-tab-surface); /* 与主侧栏共用底色，区分侧栏和编辑区。 */
+}
+
+.secondary-sidebar-content {
+  padding: var(--workspace-content-padding); /* 只给内容区留出与其他窗格一致的内边距，顶部标签条贴到外框。 */
+}

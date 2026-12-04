@@ -1,0 +1,54 @@
+.status-bar {
+    align-items: center; /* 条目垂直居中 */
+    justify-content: space-between; /* 左右两组 */
+    padding-inline: var(--status-bar-inline-inset); /* VS Code 普通浮动状态栏左右各留空间，与卡片的对齐节奏一致。 */
+    padding-bottom: calc(var(--status-bar-base-block-padding) + var(--floating-edge-margin) / 2); /* 当状态栏与外框同色时，按 floatingPanels.css 将上下留白集中在底边。 */
+    background: var(--frame-background); /* 让状态栏与窗口外沿的框架使用同一底色。 */
+    color: var(--description-foreground); /* 常态使用 Dark Modern 的弱化前景色，降低底部状态信息的视觉权重。 */
+    font-size: var(--compact-font-size); /* 让短条目使用与标题栏菜单一致的字号。 */
+}
+
+.status-bar-group-left,
+.status-bar-group-right {
+    display: flex; /* 条目横向排列 */
+    flex-direction: row; /* 从左到右 */
+    align-items: center; /* 条目垂直居中 */
+    min-width: 0; /* 窄窗口中允许分组缩小，避免长条目撑宽状态栏。 */
+}
+
+.status-bar-item {
+    display: flex; /* 让文字片段和 SVG 分别作为可对齐的子项。 */
+    align-items: center; /* 文字行盒和图标共用条目的垂直中线。 */
+    padding-inline: var(--status-bar-item-inline-padding); /* 沿用浮动状态栏标签的横向留白，避免条目文字贴在一起。 */
+    white-space: nowrap; /* 状态栏固定高度，条目保持单行。 */
+    overflow: hidden; /* 将超出条目可用宽度的内容裁在条目内。 */
+}
+
+.status-bar-item > span {
+    white-space: pre; /* 保留已折叠的单行空格，避免紧贴图标的片段在 Flex 布局里丢失间距。 */
+    overflow: hidden; /* 让文字片段在状态栏可用宽度内收缩。 */
+    text-overflow: ellipsis; /* 用省略号提示单行文字被截断。 */
+}
+
+button.status-bar-item {
+    padding: var(--status-bar-button-block-padding) var(--status-bar-button-inline-padding); /* 增大图标和文字四周的点击留白，使悬停底板更舒展。 */
+    border: 0; /* 以按钮底色和圆角区分操作，避免细边框挤压单行条目。 */
+    border-radius: var(--small-control-radius); /* 沿用框架小控件的 4px 圆角。 */
+    background: transparent; /* 未悬停时露出状态栏底色，圆角底板在交互时显示。 */
+    color: inherit; /* 按钮与旁边的状态文字使用同一前景色。 */
+    font: inherit; /* 用状态栏的字号渲染按钮文字。 */
+    cursor: pointer; /* 在指针移入时提示该状态条目可执行操作。 */
+}
+
+button.status-bar-item:hover {
+    background: var(--divider-color); /* 悬停时用分隔线色加亮底板，标出即将点击的条目。 */
+    color: var(--foreground); /* 悬停时恢复常规前景色，同时提亮文字和图标。 */
+}
+
+button.status-bar-item:active {
+    background: var(--status-bar-item-active-background); /* 按住时使用更亮的状态栏交互覆色，松开后恢复。 */
+}
+
+.status-bar-icon {
+    flex-shrink: 0; /* 窄窗口先省略文字，保持图标的原有大小。 */
+}

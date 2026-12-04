@@ -1,0 +1,64 @@
+.titlebar {
+  display: flex; /* 横向排列菜单与窗口按钮 */
+  align-items: stretch; /* 子项撑满标题栏高度 */
+  height: var(--title-bar-height); /* 普通自绘标题栏的固定高度。 */
+  flex: 0 0 var(--title-bar-height); /* 垂直布局按标题栏固定高度预留空间。 */
+  background: var(--frame-background); /* 与工作区外沿和状态栏共用底色。 */
+  color: var(--foreground); /* 菜单和窗口按钮继承界面共有的前景色。 */
+  font-size: var(--compact-font-size); /* 标题栏的短菜单项与状态栏条目字号一致。 */
+  user-select: none; /* 标题栏不参与文本选择 */
+}
+
+.titlebar-menus {
+  display: flex; /* 菜单项横向排列 */
+}
+
+.titlebar-menu {
+  padding: 0 var(--title-menu-inline-padding); /* 标题栏相邻菜单之间保留点击间距。 */
+  border: 0; /* 去掉浏览器的按钮边框，使菜单融入标题栏。 */
+  background: transparent; /* 共用标题栏的背景。 */
+  color: inherit; /* 共用标题栏的前景。 */
+  font: inherit; /* 共用标题栏的字体和字号。 */
+}
+
+.titlebar-menu:hover {
+  background: var(--window-button-hover-background); /* 菜单沿用普通窗口按钮的悬停反馈。 */
+}
+
+.titlebar-icon {
+  font-family: "Segoe MDL2 Assets"; /* Windows 10 自带图标字体；macOS/Linux 不提供 */
+  font-size: var(--window-button-icon-size); /* 按窗口按钮的符号尺寸渲染系统图标字体。 */
+  line-height: 1; /* 避免图标行高影响垂直居中 */
+}
+
+.titlebar-drag {
+  flex: 1; /* 占满菜单与窗口按钮之间的空白，供拖动窗口 */
+}
+
+.titlebar-controls {
+  display: flex; /* 三个窗口按钮横向排列 */
+  align-items: center; /* 让窗口按钮在标题栏内垂直居中。 */
+}
+
+.titlebar-control {
+  width: var(--window-button-width); /* 三个窗口按钮使用同宽的点击区。 */
+  height: var(--window-button-height); /* 使用自绘窗口按钮的常规高度。 */
+  border: 0; /* 同菜单按钮，去掉默认边框 */
+  background: transparent; /* 同菜单按钮，去掉默认背景 */
+  color: inherit; /* 同菜单按钮，继承前景色 */
+  font: inherit; /* 同菜单按钮，继承字体 */
+}
+
+.titlebar-control:hover {
+  background: var(--window-button-hover-background); /* 悬停时为普通窗口按钮叠加浅色底板。 */
+  color: var(--window-button-hover-foreground); /* 窗口图标沿用悬停状态的前景色。 */
+}
+
+.titlebar-close:hover {
+  background: var(--window-close-hover-background); /* 关闭按钮用独立悬停底色提示关闭操作。 */
+  color: var(--window-button-hover-foreground); /* 关闭图标在悬停底色上沿用按钮前景色。 */
+}
+
+.titlebar-close:active {
+  color: var(--window-close-pressed-foreground); /* 使用按下前景色区分关闭按钮的按下状态。 */
+}

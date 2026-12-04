@@ -1,0 +1,6 @@
+.container {
+  display: flex; /* 让区域组件可以排列自身内容。 */
+  height: 100%; /* 填满 Allotment 分配给区域的窗格高度。 */
+  min-width: 0; /* 允许区域宽度小于其内容的最小宽度。 */
+  min-height: 0; /* 允许区域高度小于其内容的最小高度。 */
+}
