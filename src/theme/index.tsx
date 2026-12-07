@@ -1,4 +1,4 @@
-// 管理内置主题及应用窗口的主题偏好。
+// 管理内置主题和当前会话的外观。
 import {
     createContext,
     useContext,
@@ -18,52 +18,20 @@ interface ThemeControls {
     setTheme: (theme: Theme) => void;
 }
 
-// 单独保存外观偏好，与显示语言互不影响。
-const preferenceKey = "feelorder.theme";
 // 让组件读取同一份主题状态。
 const ThemeContext = createContext<ThemeControls | null>(null);
 
-// 在首次渲染前恢复主题，使窗口按保存的配色绘制。
-export function initializeTheme() {
-    let theme: Theme = "dark";
-    try {
-        if (window.localStorage.getItem(preferenceKey) === "light") {
-            theme = "light";
-        }
-    } catch {
-        // 无法读取本地偏好时使用默认深色主题。
-    }
-    document.documentElement.dataset.theme = theme;
-    return theme;
-}
-
-// 同步当前主题、页面配色和本地偏好。
-export function ThemeProvider(
-    {
-        children,
-        initialTheme,
-    }: {
-        children: ReactNode;
-        initialTheme: Theme;
-    },
-) {
+// 每次启动使用默认深色主题，切换结果仅保留在当前会话。
+export function ThemeProvider({ children }: { children: ReactNode }) {
     const [
         theme,
         updateTheme,
-    ] = useState(initialTheme);
+    ] = useState<Theme>("dark");
 
-    // 立即更新页面配色，并保存供下次启动使用。
+    // 立即更新页面配色及供组件读取的主题状态。
     function setTheme(nextTheme: Theme) {
         document.documentElement.dataset.theme = nextTheme;
         updateTheme(nextTheme);
-        try {
-            window.localStorage.setItem(
-                preferenceKey,
-                nextTheme,
-            );
-        } catch {
-            // 保存失败时仍保留本次会话的主题。
-        }
     }
 
     const controls = {

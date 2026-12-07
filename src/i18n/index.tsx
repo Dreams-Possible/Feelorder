@@ -23,8 +23,6 @@ const messages: Record<Language, Readonly<Record<MessageKey, string>>> = {
 };
 // 首次启动及翻译缺失时使用英文。
 const defaultLanguage: Language = "en-US";
-// 使用独立键保存显示语言偏好。
-const preferenceKey = "feelorder.displayLanguage";
 
 // 供组件读取、切换语言及查询文案。
 interface I18n {
@@ -39,40 +37,16 @@ interface I18n {
 // 向组件树共享当前语言。
 const I18nContext = createContext<I18n | null>(null);
 
-// 恢复已保存且仍受支持的语言。
-function readLanguage(): Language {
-    try {
-        const saved = window.localStorage.getItem(preferenceKey);
-        if (
-            saved === "zh-CN"
-            || saved === "en-US"
-        ) {
-            return saved;
-        }
-    } catch {
-        // 本地存储不可用时仍可在本次会话切换语言。
-    }
-    return defaultLanguage;
-}
-
-// 维护显示语言，同时同步页面语言和本地偏好。
+// 从默认语言启动，并维护当前会话的显示语言。
 export function I18nProvider({ children }: { children: ReactNode }) {
     const [
         language,
         setLanguage,
-    ] = useState(readLanguage);
+    ] = useState<Language>(defaultLanguage);
 
-    // 同步辅助技术使用的页面语言，并保存用户选择。
+    // 同步辅助技术使用的页面语言。
     function syncLanguage() {
         document.documentElement.lang = language;
-        try {
-            window.localStorage.setItem(
-                preferenceKey,
-                language,
-            );
-        } catch {
-            // 持久化失败不影响当前界面语言。
-        }
     }
 
     useEffect(
