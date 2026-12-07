@@ -1,14 +1,16 @@
 import { X } from "lucide-react";
 
+import { useI18n } from "../../../i18n";
 import { Container } from "../../Container";
 import type { ProgramView } from "../../program";
 import { EDITOR_TAB_CLOSE_ICON_SIZE } from "../../sizes";
-
 import { useEditors } from "./EditorProvider";
 import "./EditorArea.css";
 
 // 显示已打开的标签，切换时保留每个视图的组件状态。
 export function EditorArea() {
+    // 随当前语言更新框架区域的无障碍文案。
+    const { translate } = useI18n();
     const {
         openEditors,
         activeEditorId,
@@ -19,7 +21,10 @@ export function EditorArea() {
     // 为一个编辑器提供切换和关闭两个独立按钮。
     function renderTab(editor: ProgramView) {
         const isActive = activeEditorId === editor.id;
-        const closeLabel = `关闭 ${editor.label}`;
+        const closeLabel = translate(
+            "frame.editor.close",
+            { name: editor.label },
+        );
 
         // 打开已经存在的编辑器会激活对应标签。
         function handleSelect() {
@@ -83,7 +88,7 @@ export function EditorArea() {
             <div
                 className="workspace-tabs"
                 role="group"
-                aria-label="已打开的编辑器"
+                aria-label={translate("frame.editor.tabs")}
             >
                 {tabs}
             </div>
@@ -94,7 +99,7 @@ export function EditorArea() {
     return (
         <Container
             as="main"
-            name="编辑器"
+            name={translate("frame.editor.name")}
             className="editor"
         >
             {tabBar}

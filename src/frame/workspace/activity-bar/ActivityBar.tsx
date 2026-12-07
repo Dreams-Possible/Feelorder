@@ -1,10 +1,10 @@
+import { useI18n } from "../../../i18n";
 import { Container } from "../../Container";
 import { frameIcons } from "../../icons";
 import {
     ACTIVITY_BAR_ICON_SIZE,
     ACTIVITY_BAR_ICON_STROKE_WIDTH,
 } from "../../sizes";
-
 import type { ActivityBarItem } from "./activity-bar";
 import "./ActivityBar.css";
 
@@ -23,6 +23,8 @@ export function ActivityBar(
         onSelect,
     }: ActivityBarProps,
 ) {
+    // 随当前语言更新框架区域的无障碍文案。
+    const { translate } = useI18n();
     const topItems = items.filter((item) => item.align === "top");
     const bottomItems = items.filter((item) => item.align === "bottom");
 
@@ -63,7 +65,7 @@ export function ActivityBar(
     return (
         <Container
             as="nav"
-            name="活动栏"
+            name={translate("frame.activityBar.name")}
             className="activity-bar"
         >
             <div className="activity-bar-group-top">{topButtons}</div>

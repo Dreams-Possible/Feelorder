@@ -1,15 +1,16 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
+import { useI18n } from "../../i18n";
 import "./TitleBar.css";
 
 // 按标题栏的显示顺序列出菜单入口。
 const MENUS = [
-  "文件(F)",
-  "编辑(E)",
-  "选择(S)",
-  "查看(V)",
-  "帮助(H)",
-];
+  "frame.titleBar.menu.file",
+  "frame.titleBar.menu.edit",
+  "frame.titleBar.menu.selection",
+  "frame.titleBar.menu.view",
+  "frame.titleBar.menu.help",
+] as const;
 
 // 窗口按钮图标：Windows 10 自带字体 Segoe MDL2 Assets 中的私有区码位。
 // 这些字符在编辑器里通常不可见，由 .titlebar-icon 的字体在应用中渲染成图标。
@@ -21,6 +22,7 @@ const ICONS = {
 
 // 标题栏展示菜单入口，并通过 Tauri 控制当前窗口。
 export function TitleBar() {
+  const { translate } = useI18n();
   const appWindow = getCurrentWindow();
 
   // 为每个菜单名称生成一个标题栏按钮。
@@ -60,7 +62,13 @@ export function TitleBar() {
       .catch(ignoreWindowActionError);
   }
 
-  const menuButtons = MENUS.map(renderMenuButton);
+  const menuLabels = MENUS.map(translateMenuLabel);
+  const menuButtons = menuLabels.map(renderMenuButton);
+
+  // 根据当前语言解析菜单文案。
+  function translateMenuLabel(key: (typeof MENUS)[number]) {
+    return translate(key);
+  }
 
   return (
     <div
@@ -76,7 +84,7 @@ export function TitleBar() {
         <button
           type="button"
           className="titlebar-control"
-          aria-label="最小化"
+          aria-label={translate("frame.titleBar.minimize")}
           onClick={handleMinimize}
         >
           <span
@@ -89,7 +97,7 @@ export function TitleBar() {
         <button
           type="button"
           className="titlebar-control"
-          aria-label="最大化或还原"
+          aria-label={translate("frame.titleBar.maximize")}
           onClick={handleToggleMaximize}
         >
           <span
@@ -102,7 +110,7 @@ export function TitleBar() {
         <button
           type="button"
           className="titlebar-control titlebar-close"
-          aria-label="关闭"
+          aria-label={translate("frame.titleBar.close")}
           onClick={handleClose}
         >
           <span

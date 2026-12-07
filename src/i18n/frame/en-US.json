@@ -1,0 +1,18 @@
+{
+  "frame.titleBar.menu.file": "File",
+  "frame.titleBar.menu.edit": "Edit",
+  "frame.titleBar.menu.selection": "Selection",
+  "frame.titleBar.menu.view": "View",
+  "frame.titleBar.menu.help": "Help",
+  "frame.titleBar.minimize": "Minimize",
+  "frame.titleBar.maximize": "Maximize or restore",
+  "frame.titleBar.close": "Close",
+  "frame.activityBar.name": "Activity Bar",
+  "frame.statusBar.name": "Status Bar",
+  "frame.sidebar.primary": "Primary Sidebar",
+  "frame.sidebar.secondary": "Secondary Sidebar",
+  "frame.sidebar.views": "Secondary Sidebar Views",
+  "frame.editor.name": "Editor",
+  "frame.editor.tabs": "Open Editors",
+  "frame.editor.close": "Close {name}"
+}

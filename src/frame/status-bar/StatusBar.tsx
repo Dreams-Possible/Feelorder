@@ -1,11 +1,13 @@
+import { useI18n } from "../../i18n";
 import { Container } from "../Container";
-
 import { StatusBarText } from "./StatusBarText";
 import type { StatusBarItem } from "./status-bar";
 import "./StatusBar.css";
 
 // 状态栏将全局条目和当前文件条目分别放在左右两侧。
 export function StatusBar({ items }: { items: readonly StatusBarItem[] }) {
+    // 随当前语言更新框架区域的无障碍文案。
+    const { translate } = useI18n();
     const leftItems = items.filter((item) => item.align === "left");
     const rightItems = items.filter((item) => item.align === "right");
 
@@ -40,7 +42,7 @@ export function StatusBar({ items }: { items: readonly StatusBarItem[] }) {
     return (
         <Container
             as="footer"
-            name="状态栏"
+            name={translate("frame.statusBar.name")}
             className="status-bar"
         >
             {/* 左侧：作用于整个工作区 */}

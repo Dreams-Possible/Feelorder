@@ -1,12 +1,14 @@
 import { useState } from "react";
 
+import { useI18n } from "../../../i18n";
 import { Container } from "../../Container";
 import type { ProgramView } from "../../program";
-
 import "./SecondarySidebar.css";
 
 // 辅助侧栏独立管理文字入口的选择，一次显示一个已注册的视图。
 export function SecondarySidebar({ views }: { views: readonly ProgramView[] }) {
+    // 随当前语言更新框架区域的无障碍文案。
+    const { translate } = useI18n();
     const [
         selectedViewId,
         setSelectedViewId,
@@ -49,13 +51,13 @@ export function SecondarySidebar({ views }: { views: readonly ProgramView[] }) {
     return (
         <Container
             as="aside"
-            name="辅助侧边栏"
+            name={translate("frame.sidebar.secondary")}
             className="secondary-sidebar"
         >
             <div
                 className="workspace-tabs secondary-sidebar-switcher"
                 role="group"
-                aria-label="辅助侧边栏视图"
+                aria-label={translate("frame.sidebar.views")}
             >
                 {viewButtons}
             </div>
