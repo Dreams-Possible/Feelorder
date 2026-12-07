@@ -1,6 +1,5 @@
 :root {
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif; /* Segoe UI / Microsoft YaHei：Windows 系统界面字体 */
-  color-scheme: dark; /* 让原生控件（滚动条、按钮等）使用深色外观 */
 }
 
 * {

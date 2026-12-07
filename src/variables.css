@@ -1,18 +1,4 @@
 :root {
-  --frame-background: #181818; /* Dark Modern 的 titleBar.activeBackground、activityBar.background、sideBar.background 和 statusBar.background 使用同一底色。 */
-  --editor-background: #1f1f1f; /* Dark Modern 的 editor.background，统一窗口底色和编辑区底色。 */
-  --foreground: #cccccc; /* Dark Modern 的 foreground、titleBar.activeForeground 和 statusBar.foreground 使用同一文字色。 */
-  --description-foreground: #9d9d9d; /* Dark Modern 的 descriptionForeground，用于弱化未选中的辅助侧栏标签。 */
-  --divider-color: #2b2b2b; /* Dark Modern 的 sideBar.border 和 statusBar.border，统一框架分隔线。 */
-  --activity-bar-active-foreground: #d7d7d7; /* Dark Modern 的 activityBar.foreground，用于突出选中的活动栏图标。 */
-  --activity-bar-inactive-foreground: #868686; /* Dark Modern 的 activityBar.inactiveForeground，用于未选中的活动栏图标。 */
-  --activity-bar-active-background: #ffffff22; /* Dark Modern 的 modernActivityBarItem.activeBackground，给选中图标叠一层半透明底色。 */
-  --status-bar-item-active-background: #f1f1f133; /* 借用 Dark Modern 的 statusBarItem.hoverBackground，作为临时按下反馈。 */
-  --window-button-hover-background: rgb(255 255 255 / 10%); /* Chromium windows_10_caption_button.cc 的普通按钮白色悬停覆盖。 */
-  --window-button-hover-foreground: #ffffff; /* 白色窗口图标在悬停底色上保持清晰。 */
-  --window-close-hover-background: #e81123; /* Chromium windows_10_caption_button.cc 的关闭按钮悬停色。 */
-  --window-close-pressed-foreground: #171717; /* Feelorder 的关闭按钮按下色，用深色图标区分按下状态。 */
-
   --compact-font-size: 12px; /* 取 VS Code statusbarpart.css 的状态栏字号，标题栏和辅助侧栏的短标签沿用。 */
   --ui-border-width: 1px; /* VS Code 的 strokeThickness，用于卡片边框和标签连接线。 */
   --workspace-pane-gap: 4px; /* VS Code 普通浮动布局的 panels.spacing 默认值，由后一个窗格承担横向接缝。 */
