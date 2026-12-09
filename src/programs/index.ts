@@ -7,18 +7,20 @@ const {
     registerActivityBarItem,
     registerPrimarySidebarView,
     registerSecondarySidebarView,
+    registerFrontScreenItem,
     registerStatusBarItem,
     getContributions,
 } = createProgramRegistry();
 
 registerActivityBarItem(settings.activityBarItem);
-registerPrimarySidebarView(settings.primarySidebarView);
+registerFrontScreenItem(settings.frontScreenItem);
 registerSecondarySidebarView(settings.secondarySidebarView);
 registerStatusBarItem(settings.statusBarItem);
 
 registerActivityBarItem(testProgram.activityBarItem);
 registerPrimarySidebarView(testProgram.primarySidebarView);
 registerSecondarySidebarView(testProgram.secondarySidebarView);
+registerStatusBarItem(testProgram.statusBarItem);
 
 // 交给框架一份完整的启动注册结果。
 export const programContributions = getContributions();

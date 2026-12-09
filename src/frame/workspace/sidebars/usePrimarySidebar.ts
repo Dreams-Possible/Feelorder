@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { ProgramView } from "../../program";
-import type { ActivityBarItem } from "../activity-bar/activity-bar";
+import type { PrimarySidebarItem } from "../activity-bar/activity-bar";
 
 // 记录当前入口和主侧栏的显隐，让折叠操作保留选择。
 interface PrimarySidebarState {
@@ -11,14 +11,11 @@ interface PrimarySidebarState {
 
 // 管理活动栏选择和主侧栏显隐，并解析对应的注册视图。
 export function usePrimarySidebar(
-    items: readonly ActivityBarItem[],
+    items: readonly PrimarySidebarItem[],
     views: readonly ProgramView[],
 ) {
-    // 按活动栏的显示顺序选默认入口，顶部没有入口时选底部第一项。
-    let defaultItem = items.find((item) => item.align === "top");
-    if (defaultItem === undefined) {
-        defaultItem = items[0];
-    }
+    // 只有顶部入口参与主侧栏选择。
+    const defaultItem = items[0];
 
     const [
         sidebarState,

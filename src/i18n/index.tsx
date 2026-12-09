@@ -9,17 +9,25 @@ import type { ReactNode } from "react";
 
 import zhCN from "./frame/zh-CN.json";
 import enUS from "./frame/en-US.json";
+import programZhCN from "./program/zh-CN.json";
+import programEnUS from "./program/en-US.json";
 
 // 应用内置的显示语言。
 export type Language = "zh-CN" | "en-US";
 // 从中文资源提取可用的翻译键。
-type MessageKey = keyof typeof zhCN;
+type MessageKey = keyof typeof zhCN | keyof typeof programZhCN;
 // 按占位符名称提供替换文本。
 type MessageParams = Readonly<Record<string, string>>;
 // 按语言选择文案，并检查英文资源是否覆盖中文键。
 const messages: Record<Language, Readonly<Record<MessageKey, string>>> = {
-    "zh-CN": zhCN,
-    "en-US": enUS,
+    "zh-CN": {
+        ...zhCN,
+        ...programZhCN,
+    },
+    "en-US": {
+        ...enUS,
+        ...programEnUS,
+    },
 };
 // 首次启动及翻译缺失时使用英文。
 const defaultLanguage: Language = "en-US";

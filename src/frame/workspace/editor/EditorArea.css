@@ -16,7 +16,8 @@
   color: inherit; /* 让标签名和关闭图标一起跟随选中状态的前景色。 */
 }
 
-.editor-tab-label {
+.editor-tab > .editor-tab-label {
+  font-size: var(--editor-tab-font-size); /* 让编辑器标签文字单独使用工作区字号。 */
   padding: 0 var(--workspace-tab-inline-padding); /* 标签文字沿用辅助侧栏的横向留白。 */
 }
 

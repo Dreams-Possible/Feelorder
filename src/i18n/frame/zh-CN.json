@@ -14,5 +14,6 @@
   "frame.sidebar.views": "辅助侧边栏视图",
   "frame.editor.name": "编辑器",
   "frame.editor.tabs": "已打开的编辑器",
-  "frame.editor.close": "关闭 {name}"
+  "frame.editor.close": "关闭 {name}",
+  "frame.frontScreen.close": "关闭"
 }

@@ -14,5 +14,6 @@
   "frame.sidebar.views": "Secondary Sidebar Views",
   "frame.editor.name": "Editor",
   "frame.editor.tabs": "Open Editors",
-  "frame.editor.close": "Close {name}"
+  "frame.editor.close": "Close {name}",
+  "frame.frontScreen.close": "Close"
 }

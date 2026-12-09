@@ -11,12 +11,14 @@ import {
     SIDEBAR_MIN_WIDTH,
 } from "../sizes";
 import type { WorkspaceContributions } from "../program";
+import type { ActivityBarItem } from "./activity-bar/activity-bar";
 import { ActivityBar } from "./activity-bar/ActivityBar";
 import { EditorArea } from "./editor/EditorArea";
 import { PrimarySidebar } from "./sidebars/PrimarySidebar";
 import { SecondarySidebar } from "./sidebars/SecondarySidebar";
 import { usePrimarySidebar } from "./sidebars/usePrimarySidebar";
 
+import { FrontScreenItem } from "./FrontScreenItem";
 import "./Workspace.css";
 import "./WorkspaceTabs.css";
 
@@ -31,7 +33,9 @@ export function Workspace({ contributions }: { contributions: WorkspaceContribut
         activityBarItems,
         primarySidebarViews,
         secondarySidebarViews,
+        frontScreenItems,
     } = contributions;
+    const primarySidebarItems = activityBarItems.filter((item) => item.align === "top");
     const {
         activeItemId,
         activeView,
@@ -39,13 +43,45 @@ export function Workspace({ contributions }: { contributions: WorkspaceContribut
         toggleItem,
         updateVisibility: updatePrimarySidebarVisibility,
     } = usePrimarySidebar(
-        activityBarItems,
+        primarySidebarItems,
         primarySidebarViews,
     );
     const [
         isSecondarySidebarOpen,
         setIsSecondarySidebarOpen,
     ] = useState(true);
+    const [
+        frontScreenItemId,
+        setFrontScreenItemId,
+    ] = useState<string | null>(null);
+
+    // 底部入口打开前置弹窗，顶部入口控制主侧栏。
+    function handleActivitySelect(item: ActivityBarItem) {
+        switch (item.align) {
+            case "top":
+                toggleItem(item.id);
+                return;
+            case "bottom":
+                setFrontScreenItemId(item.frontScreenItemId);
+                return;
+        }
+    }
+
+    // 关闭前置弹窗，恢复后台工作区操作。
+    function handleFrontScreenClose() {
+        setFrontScreenItemId(null);
+    }
+
+    const frontScreenItem = frontScreenItems.find((view) => view.id === frontScreenItemId);
+    let frontScreen = null;
+    if (frontScreenItem !== undefined) {
+        frontScreen = (
+            <FrontScreenItem
+                view={frontScreenItem}
+                onClose={handleFrontScreenClose}
+            />
+        );
+    }
 
     // 两侧栏只在启动时计算偏好宽度，之后由分隔条保留用户调整的尺寸。
     const [sidebarInitialWidth] = useState(getInitialWidth);
@@ -98,7 +134,7 @@ export function Workspace({ contributions }: { contributions: WorkspaceContribut
                     <ActivityBar
                         items={activityBarItems}
                         activeId={activeItemId}
-                        onSelect={toggleItem}
+                        onSelect={handleActivitySelect}
                     />
                 </Allotment.Pane>
 
@@ -134,6 +170,7 @@ export function Workspace({ contributions }: { contributions: WorkspaceContribut
                     <SecondarySidebar views={secondarySidebarViews} />
                 </Allotment.Pane>
             </Allotment>
+            {frontScreen}
         </div>
     );
 }

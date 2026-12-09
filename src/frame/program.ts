@@ -15,6 +15,7 @@ export interface WorkspaceContributions {
     activityBarItems: readonly ActivityBarItem[];
     primarySidebarViews: readonly ProgramView[];
     secondarySidebarViews: readonly ProgramView[];
+    frontScreenItems: readonly ProgramView[];
 }
 
 // 框架启动所需的全部内置程序注册结果。
@@ -41,8 +42,9 @@ export function createProgramRegistry() {
         string,
         StatusBarItem
     >();
+    const frontScreenItems = new Map<string, ProgramView>();
 
-    // 注册活动栏入口和它关联的主侧栏视图 ID。
+    // 注册活动栏入口及其视图目标。
     function registerActivityBarItem(item: ActivityBarItem) {
         activityBarItems.set(
             item.id,
@@ -66,6 +68,14 @@ export function createProgramRegistry() {
         );
     }
 
+    // 注册可由活动栏底部入口打开的前置弹窗。
+    function registerFrontScreenItem(view: ProgramView) {
+        frontScreenItems.set(
+            view.id,
+            view,
+        );
+    }
+
     // 注册状态栏条目及其对齐位置。
     function registerStatusBarItem(item: StatusBarItem) {
         statusBarItems.set(
@@ -77,8 +87,11 @@ export function createProgramRegistry() {
     // 校验入口引用，再生成供框架渲染使用的有序清单。
     function getContributions(): ProgramContributions {
         for (const item of activityBarItems.values()) {
-            if (!primarySidebarViews.has(item.primarySidebarViewId)) {
+            if (item.align === "top" && !primarySidebarViews.has(item.primarySidebarViewId)) {
                 throw new Error(`活动栏入口 ${item.id} 引用了未注册的主侧栏视图 ${item.primarySidebarViewId}`);
+            }
+            if (item.align === "bottom" && !frontScreenItems.has(item.frontScreenItemId)) {
+                throw new Error(`活动栏入口 ${item.id} 引用了未注册的前置弹窗 ${item.frontScreenItemId}`);
             }
         }
 
@@ -87,6 +100,7 @@ export function createProgramRegistry() {
                 activityBarItems: Array.from(activityBarItems.values()),
                 primarySidebarViews: Array.from(primarySidebarViews.values()),
                 secondarySidebarViews: Array.from(secondarySidebarViews.values()),
+                frontScreenItems: Array.from(frontScreenItems.values()),
             },
             statusBarItems: Array.from(statusBarItems.values()),
         };
@@ -96,6 +110,7 @@ export function createProgramRegistry() {
         registerActivityBarItem,
         registerPrimarySidebarView,
         registerSecondarySidebarView,
+        registerFrontScreenItem,
         registerStatusBarItem,
         getContributions,
     };

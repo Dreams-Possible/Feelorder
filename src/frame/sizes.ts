@@ -21,8 +21,8 @@ export const ACTIVITY_BAR_ICON_STROKE_WIDTH = 1.5;
 // 跟随状态栏文字字号缩放行内图标。
 export const STATUS_BAR_ICON_SIZE = "1em";
 
-// 编辑标签的关闭图标跟随标签文字字号。
-export const EDITOR_TAB_CLOSE_ICON_SIZE = "1em";
+// 工作区关闭图标跟随顶栏文字字号。
+export const WORKSPACE_CLOSE_ICON_SIZE = "1.5em";
 
 // VS Code sidebarPart.ts 和 auxiliaryBarPart.ts 的 minimumWidth。
 export const SIDEBAR_MIN_WIDTH = 170;

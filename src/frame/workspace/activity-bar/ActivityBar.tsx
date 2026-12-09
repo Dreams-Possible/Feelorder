@@ -5,6 +5,7 @@ import {
     ACTIVITY_BAR_ICON_SIZE,
     ACTIVITY_BAR_ICON_STROKE_WIDTH,
 } from "../../sizes";
+
 import type { ActivityBarItem } from "./activity-bar";
 import "./ActivityBar.css";
 
@@ -12,7 +13,7 @@ import "./ActivityBar.css";
 interface ActivityBarProps {
     items: readonly ActivityBarItem[];
     activeId: string | null;
-    onSelect: (id: string) => void;
+    onSelect: (item: ActivityBarItem) => void;
 }
 
 // 活动栏按位置排列已注册的入口，并向工作区上报点击。
@@ -23,19 +24,28 @@ export function ActivityBar(
         onSelect,
     }: ActivityBarProps,
 ) {
-    // 随当前语言更新框架区域的无障碍文案。
     const { translate } = useI18n();
     const topItems = items.filter((item) => item.align === "top");
     const bottomItems = items.filter((item) => item.align === "bottom");
 
     // 渲染入口按钮，并标记它是否对应当前选中的视图。
     function renderItem(item: ActivityBarItem) {
-        const isActive = activeId === item.id;
         const ItemIcon = frameIcons[item.icon];
+        let popup: "dialog" | undefined;
+        let pressed: boolean | undefined;
+
+        switch (item.align) {
+            case "top":
+                pressed = activeId === item.id;
+                break;
+            case "bottom":
+                popup = "dialog";
+                break;
+        }
 
         // 只上报被点击的条目，侧栏显隐由工作区决定。
         function handleClick() {
-            onSelect(item.id);
+            onSelect(item);
         }
 
         return (
@@ -45,7 +55,8 @@ export function ActivityBar(
                 className="activity-bar-button"
                 title={item.label}
                 aria-label={item.label}
-                aria-pressed={isActive}
+                aria-pressed={pressed}
+                aria-haspopup={popup}
                 onClick={handleClick}
             >
                 <span className="activity-bar-icon">

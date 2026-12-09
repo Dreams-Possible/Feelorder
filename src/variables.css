@@ -1,5 +1,10 @@
 :root {
-  --compact-font-size: 12px; /* 取 VS Code statusbarpart.css 的状态栏字号，标题栏和辅助侧栏的短标签沿用。 */
+  --front-screen-width: 90vw; /* 参考示例的伪全屏比例，左右各留视口的百分之五。 */
+  --front-screen-height: 82vh; /* 上下留出约一成视口空间，保留后台轮廓。 */
+  --front-screen-backdrop: rgb(0 0 0 / 56%); /* 用半透明遮罩突出弹窗，并保留背景可见性。 */
+  --compact-font-size: 12px; /* Feelorder 的标题栏菜单、辅助侧栏标签和前置弹窗关闭按钮共用的紧凑字号。 */
+  --editor-tab-font-size: 13px; /* 取 VS Code style.css 的工作区字号，编辑器标签文字继承此值。 */
+  --status-bar-font-size: 12px; /* 取 VS Code statusbarpart.css 中单独定义的状态栏字号。 */
   --ui-border-width: 1px; /* VS Code 的 strokeThickness，用于卡片边框和标签连接线。 */
   --workspace-pane-gap: 4px; /* VS Code 普通浮动布局的 panels.spacing 默认值，由后一个窗格承担横向接缝。 */
   --workspace-pane-radius: 8px; /* VS Code 的 panels.cornerRadius 默认继承 cornerRadius.large，作为浮动卡片外圆角。 */

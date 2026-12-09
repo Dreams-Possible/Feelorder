@@ -8,7 +8,7 @@
 
 .workspace-tab {
   font: inherit; /* 沿用界面字体，避免出现原生按钮字形。 */
-  font-size: var(--compact-font-size); /* 和标题栏菜单、状态栏使用相同的紧凑字号。 */
+  font-size: var(--compact-font-size); /* 为辅助侧栏标签和编辑器关闭按钮提供紧凑字号。 */
   min-height: var(--workspace-tab-min-height); /* 辅助侧栏和编辑区共用浮动标签行高度。 */
   border: var(--ui-border-width) solid transparent; /* 预留选中标签边框，切换时按钮尺寸不变。 */
   border-top: 0; /* 标签顶部和侧栏共用外框上沿，避免叠出一条平行的边线。 */

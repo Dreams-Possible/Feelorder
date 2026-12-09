@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useI18n } from "../../../i18n";
 import { Container } from "../../Container";
 import type { ProgramView } from "../../program";
-import { EDITOR_TAB_CLOSE_ICON_SIZE } from "../../sizes";
+import { WORKSPACE_CLOSE_ICON_SIZE } from "../../sizes";
 import { useEditors } from "./EditorProvider";
 import "./EditorArea.css";
 
@@ -57,7 +57,7 @@ export function EditorArea() {
                     onClick={handleClose}
                 >
                     <X
-                        size={EDITOR_TAB_CLOSE_ICON_SIZE}
+                        size={WORKSPACE_CLOSE_ICON_SIZE}
                         aria-hidden="true"
                     />
                 </button>
