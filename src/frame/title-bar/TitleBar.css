@@ -1,0 +1,66 @@
+.titlebar {
+  display: flex; /* 横向排列菜单与窗口按钮 */
+  align-items: stretch; /* 子项撑满标题栏高度 */
+  height: var(--title-bar-height); /* 普通自绘标题栏的固定高度。 */
+  flex: 0 0 var(--title-bar-height); /* 垂直布局按标题栏固定高度预留空间。 */
+  background: var(--frame-background); /* 与工作区外沿和状态栏共用底色。 */
+  color: var(--foreground); /* 菜单和窗口按钮继承界面共有的前景色。 */
+  font-size: var(--compact-font-size); /* 标题栏的短菜单项与状态栏条目字号一致。 */
+  user-select: none; /* 标题栏不参与文本选择 */
+}
+
+.titlebar-menus {
+  display: flex; /* 菜单项横向排列 */
+}
+
+.titlebar-menu {
+  padding: 0 var(--title-menu-inline-padding); /* 标题栏相邻菜单之间保留点击间距。 */
+  border: 0; /* 去掉浏览器的按钮边框，使菜单融入标题栏。 */
+  background: transparent; /* 共用标题栏的背景。 */
+  color: inherit; /* 共用标题栏的前景。 */
+  font: inherit; /* 共用标题栏的字体和字号。 */
+}
+
+.titlebar-menu:hover {
+  background: var(--window-button-hover-background); /* 菜单沿用普通窗口按钮的悬停反馈。 */
+}
+
+.titlebar-icon {
+  width: var(--window-button-icon-size); /* 与 Chromium 窗口符号的 10px 绘制尺寸一致。 */
+  height: var(--window-button-icon-size); /* 与宽度一致，保持正方形图标。 */
+}
+
+.titlebar-drag {
+  flex: 1; /* 占满菜单与窗口按钮之间的空白，供拖动窗口 */
+}
+
+.titlebar-controls {
+  display: flex; /* 三个窗口按钮横向排列 */
+  align-items: center; /* 让窗口按钮在标题栏内垂直居中。 */
+}
+
+.titlebar-control {
+  width: var(--window-button-width); /* 三个窗口按钮使用同宽的点击区。 */
+  height: var(--window-button-height); /* 使用自绘窗口按钮的常规高度。 */
+  border: 0; /* 同菜单按钮，去掉默认边框 */
+  background: transparent; /* 同菜单按钮，去掉默认背景 */
+  color: inherit; /* 同菜单按钮，继承前景色 */
+  font: inherit; /* 同菜单按钮，继承字体 */
+  display: flex; /* 让图标作为弹性项参与按钮内布局。 */
+  align-items: center; /* 图标在按钮高度内垂直居中。 */
+  justify-content: center; /* 图标在按钮宽度内水平居中。 */
+}
+
+.titlebar-control:hover {
+  background: var(--window-button-hover-background); /* 悬停时为普通窗口按钮叠加浅色底板。 */
+  color: var(--window-button-hover-foreground); /* 窗口图标沿用悬停状态的前景色。 */
+}
+
+.titlebar-close:hover {
+  background: var(--window-close-hover-background); /* 关闭按钮用独立悬停底色提示关闭操作。 */
+  color: var(--window-close-hover-foreground); /* 红色关闭按钮使用独立前景色，保证两套主题下的图标可读性。 */
+}
+
+.titlebar-close:hover:active {
+  color: var(--window-close-pressed-foreground); /* 仅在仍悬停于红底时使用按下前景色；拖开鼠标后恢复普通图标，避免与标题栏背景同色。 */
+}

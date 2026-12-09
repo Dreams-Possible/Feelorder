@@ -1,0 +1,11 @@
+{
+  "program.test.sidebar": "Test program · Primary sidebar",
+  "program.test.openA": "Open editor A",
+  "program.test.openB": "Open editor B",
+  "program.test.editorA": "Test program · Editor A",
+  "program.test.editorB": "Test program · Editor B",
+  "program.test.theme": "Switch theme",
+  "program.test.language": "Switch language",
+  "program.settings.title": "Settings",
+  "program.settings.openEditor": "Open in editor"
+}

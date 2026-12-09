@@ -1,0 +1,39 @@
+.editor {
+  --workspace-tab-surface: var(--editor-background); /* 选中标签与编辑内容共用编辑区底色。 */
+  --workspace-tab-strip-background: var(--frame-background); /* 标签条沿用框架底色，标出内容上方的操作区。 */
+  flex-direction: column; /* 将标签条放在编辑内容上方。 */
+  background: var(--workspace-tab-surface); /* 编辑区即使为空也铺满编辑器底色。 */
+}
+
+.editor-tab {
+  display: flex; /* 并排放置标签名称和独立的关闭按钮。 */
+}
+
+.editor-tab > button {
+  font: inherit; /* 沿用标签字号和界面字体。 */
+  border: 0; /* 标签外框由父元素描边，内部按钮共享这条轮廓。 */
+  background: transparent; /* 让两个按钮一起显示标签的选中底色。 */
+  color: inherit; /* 让标签名和关闭图标一起跟随选中状态的前景色。 */
+}
+
+.editor-tab > .editor-tab-label {
+  font-size: var(--editor-tab-font-size); /* 让编辑器标签文字单独使用工作区字号。 */
+  padding: 0 var(--workspace-tab-inline-padding); /* 标签文字沿用辅助侧栏的横向留白。 */
+}
+
+.editor-tab-close {
+  display: grid; /* 让关闭图标独占一个布局单元。 */
+  place-items: center; /* 在标签行的上下方向居中显示关闭图标。 */
+  padding: 0 var(--workspace-tab-inline-padding); /* 在关闭图标两侧保留与标签文字一致的点击留白。 */
+  border-radius: var(--small-control-radius); /* 关闭按钮的悬停底板沿用框架小控件的圆角。 */
+}
+
+.editor-tab > .editor-tab-close:hover {
+  background: var(--divider-color); /* 悬停时只标出关闭按钮的点击区域。 */
+}
+
+.editor-view {
+  flex: 1; /* 当前编辑视图占满标签条下方的空间。 */
+  overflow: auto; /* 允许较大的视图滚动，保持标签条可见。 */
+  padding: var(--workspace-content-padding); /* 保留编辑内容与浮动窗格边框之间的留白。 */
+}

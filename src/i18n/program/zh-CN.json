@@ -1,0 +1,11 @@
+{
+  "program.test.sidebar": "测试程序 · 主侧边栏",
+  "program.test.openA": "打开编辑页 A",
+  "program.test.openB": "打开编辑页 B",
+  "program.test.editorA": "测试程序 · 编辑页 A",
+  "program.test.editorB": "测试程序 · 编辑页 B",
+  "program.test.theme": "切换主题",
+  "program.test.language": "切换语言",
+  "program.settings.title": "设置",
+  "program.settings.openEditor": "在编辑区打开"
+}

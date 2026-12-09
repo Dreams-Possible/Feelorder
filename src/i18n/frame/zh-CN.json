@@ -1,0 +1,19 @@
+{
+  "frame.titleBar.menu.file": "文件(F)",
+  "frame.titleBar.menu.edit": "编辑(E)",
+  "frame.titleBar.menu.selection": "选择(S)",
+  "frame.titleBar.menu.view": "查看(V)",
+  "frame.titleBar.menu.help": "帮助(H)",
+  "frame.titleBar.minimize": "最小化",
+  "frame.titleBar.maximize": "最大化或还原",
+  "frame.titleBar.close": "关闭",
+  "frame.activityBar.name": "活动栏",
+  "frame.statusBar.name": "状态栏",
+  "frame.sidebar.primary": "主侧边栏",
+  "frame.sidebar.secondary": "辅助侧边栏",
+  "frame.sidebar.views": "辅助侧边栏视图",
+  "frame.editor.name": "编辑器",
+  "frame.editor.tabs": "已打开的编辑器",
+  "frame.editor.close": "关闭 {name}",
+  "frame.frontScreen.close": "关闭"
+}

@@ -1,0 +1,19 @@
+.primary-sidebar {
+  flex-direction: column; /* 让视图在侧栏中纵向排列。 */
+  background: var(--frame-background); /* 与活动栏共用底色，让展开后的容器连成一体。 */
+}
+
+.program-open-editor {
+  align-self: flex-start; /* 让打开编辑器的操作按钮按文字宽度显示，避免横跨整个侧栏。 */
+  margin-block-start: var(--workspace-content-padding); /* 在视图说明和打开操作之间留出内容区的标准间距。 */
+  padding: var(--workspace-content-padding) var(--workspace-tab-inline-padding); /* 复用工作区的内容留白，让按钮文字周围有点击空间。 */
+  border: 0; /* 使用底色和圆角区分操作按钮，避免浏览器边框叠在底板上。 */
+  border-radius: var(--small-control-radius); /* 打开操作使用工作区小按钮的圆角。 */
+  background: var(--editor-background); /* 使用略亮的编辑区底色标出打开操作。 */
+  color: inherit; /* 打开操作使用侧栏的常规前景色。 */
+  font: inherit; /* 沿用程序视图的字体，避免测试按钮使用浏览器默认字形。 */
+}
+
+.program-open-editor:hover {
+  background: var(--divider-color); /* 与状态栏按钮使用同一悬停底色，提示打开操作。 */
+}

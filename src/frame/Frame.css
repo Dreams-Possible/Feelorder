@@ -1,0 +1,14 @@
+.frame {
+    display: flex; /* 标题栏在上、分栏在下 */
+    flex-direction: column; /* 让标题栏和分栏沿竖直方向堆叠。 */
+    height: 100%; /* 铺满 #root；结构性布局值，不对应设计 token */
+}
+
+.frame-body {
+    flex: 1; /* 占满标题栏之外的空间；结构性布局值 */
+    min-height: 0; /* 允许 flex 子项收缩到内容高度以下；结构性布局值 */
+}
+
+.frame-split {
+    --separator-border: transparent; /* 浮动状态栏与窗格由卡片下边框及留白分隔，无需额外横线。 */
+}

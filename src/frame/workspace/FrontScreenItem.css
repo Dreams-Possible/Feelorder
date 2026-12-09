@@ -1,0 +1,48 @@
+.front-screen-item {
+  width: var(--front-screen-width); /* 大尺寸弹窗保留左右可见的工作区。 */
+  height: var(--front-screen-height); /* 上下留边，保留后台窗口的轮廓。 */
+  border: var(--ui-border-width) solid var(--divider-color); /* 沿用独立窗格的边线。 */
+  border-radius: var(--workspace-pane-radius); /* 与工作区窗格保持相同圆角。 */
+  padding: 0; /* 让顶栏贴合弹窗外框，留白交给内容区。 */
+  overflow: hidden; /* 按外框圆角裁切顶栏背景。 */
+  background: var(--editor-background); /* 让程序页面使用当前主题的内容底色。 */
+  color: var(--foreground); /* 让页面文字随主题切换。 */
+}
+
+.front-screen-item[open] {
+  display: flex; /* 打开时将顶栏与内容排到两个独立区域。 */
+  flex-direction: column; /* 让内容从顶栏下方开始。 */
+}
+
+.front-screen-item::backdrop {
+  background: var(--front-screen-backdrop); /* 压暗后台，保留工作区轮廓。 */
+}
+
+.front-screen-header {
+  display: flex; /* 将关闭按钮放到弹窗右上角。 */
+  justify-content: flex-end; /* 将关闭入口对齐到顶栏右边。 */
+  flex: 0 0 var(--workspace-tab-min-height); /* 顶栏和工作区标签行同高，内容滚动时保持可见。 */
+  background: var(--frame-background); /* 沿用编辑器标签条的底色，与内容区分。 */
+  border-bottom: var(--ui-border-width) solid var(--divider-color); /* 用与标签条相同的细线分隔内容。 */
+}
+
+.front-screen-close {
+  display: grid; /* 将关闭图标放入独立点击区。 */
+  place-items: center; /* 让图标在顶栏按钮中居中。 */
+  width: var(--workspace-tab-min-height); /* 点击区宽度取工作区顶栏行高。 */
+  border: 0; /* 沿用编辑器关闭按钮的无边框样式。 */
+  border-radius: var(--small-control-radius); /* 悬停底板沿用框架小按钮的圆角。 */
+  background: transparent; /* 平时显示顶栏底色。 */
+  color: inherit; /* 图标随当前主题切换前景色。 */
+  font-size: var(--compact-font-size); /* 使按 em 缩放的图标与编辑器关闭按钮同尺寸。 */
+}
+
+.front-screen-close:hover {
+  background: var(--divider-color); /* 沿用编辑器关闭按钮的悬停反馈。 */
+}
+
+.front-screen-content {
+  flex: 1; /* 让程序视图填满顶栏下方剩余空间。 */
+  overflow: auto; /* 内容超出时只滚动内容区。 */
+  padding: var(--status-bar-inline-inset); /* 复用弹窗原来的内容留白。 */
+}

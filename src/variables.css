@@ -1,0 +1,29 @@
+:root {
+  --front-screen-width: 90vw; /* 参考示例的伪全屏比例，左右各留视口的百分之五。 */
+  --front-screen-height: 82vh; /* 上下留出约一成视口空间，保留后台轮廓。 */
+  --front-screen-backdrop: rgb(0 0 0 / 56%); /* 用半透明遮罩突出弹窗，并保留背景可见性。 */
+  --compact-font-size: 12px; /* Feelorder 的标题栏菜单、辅助侧栏标签和前置弹窗关闭按钮共用的紧凑字号。 */
+  --editor-tab-font-size: 13px; /* 取 VS Code style.css 的工作区字号，编辑器标签文字继承此值。 */
+  --status-bar-font-size: 12px; /* 取 VS Code statusbarpart.css 中单独定义的状态栏字号。 */
+  --ui-border-width: 1px; /* VS Code 的 strokeThickness，用于卡片边框和标签连接线。 */
+  --workspace-pane-gap: 4px; /* VS Code 普通浮动布局的 panels.spacing 默认值，由后一个窗格承担横向接缝。 */
+  --workspace-pane-radius: 8px; /* VS Code 的 panels.cornerRadius 默认继承 cornerRadius.large，作为浮动卡片外圆角。 */
+  --workspace-content-padding: 4px; /* Feelorder 视图内容的最小留白，给正文与卡片边框留出间隔。 */
+  --activity-bar-item-gap: 8px; /* VS Code activitybarPart.ts 的 FLOATING_ACTION_GAP，分隔普通浮动布局的入口。 */
+  --activity-bar-indicator-padding: 4px; /* VS Code 普通浮动布局的底板为 32px，24px 图标四周各余 4px。 */
+  --small-control-radius: 4px; /* VS Code 的 cornerRadius.small，用于活动栏选中底板和状态栏按钮。 */
+  --connected-tab-radius: 6px; /* VS Code 普通连接式标签的 cornerRadius.medium，用于标签上角。 */
+  --connected-tab-shoulder-radius: calc(var(--connected-tab-radius) + var(--ui-border-width)); /* VS Code 连接式标签的下侧弧线加一个边框厚度，延续标签轮廓。 */
+  --workspace-tab-min-height: 32px; /* 取 VS Code PartLayout.AREA_HEIGHT_MODERN_UI，让工作区的标签行对齐。 */
+  --workspace-tab-inline-padding: 8px; /* Feelorder 标签文字的左右留白，为连接圆弧和按钮点击区保留空间。 */
+  --status-bar-inline-inset: 12px; /* VS Code floatingPanels.css 使用 spacing.size120 作为普通浮动状态栏的左右留白。 */
+  --status-bar-item-inline-padding: 6px; /* VS Code 浮动布局的边缘状态栏标签使用 spacing.size60 分隔文字和外沿。 */
+  --status-bar-button-block-padding: 4px; /* 在 28px 状态栏内给按钮的图标和文字各留 4px 上下空间。 */
+  --status-bar-button-inline-padding: 8px; /* 按钮比普通状态文字两侧各多留 2px，悬停底板能包住图标和文字。 */
+  --status-bar-base-block-padding: 2px; /* VS Code 浮动状态栏以 spacing.size20 为基准分配上下留白。 */
+  --title-bar-height: 35px; /* VS Code DEFAULT_CUSTOM_TITLEBAR_HEIGHT，用于对齐带 Command Center 的自绘标题栏高度。 */
+  --title-menu-inline-padding: 0.5rem; /* Feelorder 菜单按钮左右各留半个根字号，区分相邻入口。 */
+  --window-button-width: 45px; /* Chromium windows_10_caption_button.cc 中 1× 缩放的 kButtonWidth。 */
+  --window-button-height: 29px; /* Chromium windows_10_caption_button.cc 中 1× 缩放的 kButtonHeightRestored。 */
+  --window-button-icon-size: 10px; /* Chromium windows_10_caption_button.cc 在 1× 缩放下绘制窗口符号的尺寸。 */
+}

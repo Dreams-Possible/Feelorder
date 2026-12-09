@@ -1,0 +1,17 @@
+:root[data-theme="light"] {
+  color-scheme: light; /* 浅色主题使用对应的原生控件外观。 */
+  --frame-background: #f3f3f3; /* 让浅色框架各区域使用统一底色。 */
+  --editor-background: #ffffff; /* 用白色画布区分编辑区与框架。 */
+  --foreground: #242424; /* 为浅色表面上的正文提供深色文字。 */
+  --description-foreground: #595959; /* 弱化辅助文字并保持浅色表面上的可读性。 */
+  --divider-color: #d0d0d0; /* 在浅色表面间标出区域边界。 */
+  --activity-bar-active-foreground: #242424; /* 用深色图标突出选中的活动栏入口。 */
+  --activity-bar-inactive-foreground: #595959; /* 弱化未选中的活动栏图标。 */
+  --activity-bar-active-background: #00000018; /* 在浅色底板上用半透明黑色标记选中状态。 */
+  --status-bar-item-active-background: #00000020; /* 用深色叠层标记状态栏按钮按下反馈。 */
+  --window-button-hover-background: rgb(0 0 0 / 10%); /* 用半透明黑色给窗口按钮提供悬停反馈。 */
+  --window-button-hover-foreground: #242424; /* 让悬停图标在浅色按钮上保持清晰。 */
+  --window-close-hover-background: #c50f1f; /* 用深红色突出关闭操作并衬托白色图标。 */
+  --window-close-hover-foreground: #ffffff; /* 白色关闭图标与深红色悬停底板配对。 */
+  --window-close-pressed-foreground: #ffffff; /* 关闭按钮按下时继续使用白色图标。 */
+}
