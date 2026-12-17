@@ -1,5 +1,9 @@
 // 所有组件共用一个键盘监听器，快捷键只在注册组件挂载期间生效。
-import { useEffect, useLayoutEffect, useRef } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+} from "react";
 
 interface Binding {
     key: string;

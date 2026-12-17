@@ -1,8 +1,19 @@
 // 应用入口负责初始化语言和主题，并组装工作区。
-import { I18nProvider, initializeLanguage } from "./framework/i18n";
-import { ThemeProvider, initializeTheme } from "./framework/theme";
+import {
+    I18nProvider,
+    initializeLanguage,
+} from "./framework/i18n";
+import {
+    ThemeProvider,
+    initializeTheme,
+} from "./framework/theme";
 import icon from "./assets/react.svg";
-import { registerAppIcon, Workspace } from "./workspace";
+import {
+    registerAppIcon,
+    Workspace,
+} from "./workspace";
+// 各应用使用工作区文档前先注册统一的文件格式。
+import "./app/share/document";
 import "./app/test-program";
 import "./app/setting";
 import "./App.css";
