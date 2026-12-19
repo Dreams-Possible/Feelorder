@@ -12,10 +12,7 @@ import type {
 import type { indexModules } from "../hierarchy";
 
 import type { ContractNodeType } from "./ContractNode";
-import {
-    nestedLayout,
-    type ContentArea,
-} from "./nestedLayout";
+import { nestedLayout } from "./nestedLayout";
 import {
     handleId,
     portsMatch,
@@ -51,18 +48,10 @@ export function buildNodes(
         string,
         ContractNodeType
     >();
-    const areas = new Map<
-        string,
-        ContentArea
-    >();
     for (const node of current) {
         existing.set(
             node.data.module.id,
             node,
-        );
-        if (node.data.content) areas.set(
-            node.data.module.id,
-            node.data.content,
         );
     }
     const {
@@ -73,7 +62,7 @@ export function buildNodes(
         index,
         diagram.layout,
         sizes,
-        areas,
+        existing,
     );
     return view.modules.map((module): ContractNodeType => {
         const id = module.id;
@@ -82,7 +71,7 @@ export function buildNodes(
         const previous = existing.get(id);
         const active = selected.includes(id);
         // 当前独立视图的根没有父框。内嵌节点只需加上直属父框的内容留白。
-        const parent = boxes.get(module.parentId)?.content;
+        const parent = boxes.get(module.parentId)?.childArea;
         let position = positions.get(id)!;
         let extent: ContractNodeType["extent"];
         let parentId: string | undefined;
@@ -123,7 +112,7 @@ export function buildNodes(
                 types,
                 minimum: size.minimum,
                 boundary,
-                content: size.content,
+                childArea: size.childArea,
                 origin: parent?.origin,
                 resizable: active && selected.length === 1 && !boundary && !module.subgraph,
                 onEnter,

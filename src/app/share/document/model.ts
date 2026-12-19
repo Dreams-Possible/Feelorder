@@ -31,6 +31,8 @@ export interface Module {
     id: string;
     name: string;
     comment: string;
+    // 模块的纯文本正文，与用途说明分开保存。
+    content: string;
     inputs: Port[];
     outputs: Port[];
     extensions: Extensions;

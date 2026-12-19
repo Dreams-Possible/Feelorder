@@ -201,6 +201,13 @@ export function ModuleForm(props: {
             comment: e.target.value,
         });
     }
+    // 保存完整正文和缩进，不受画布预览行数限制。
+    function handleContent(e: ChangeEvent<HTMLTextAreaElement>) {
+        replaceModule({
+            ...module,
+            content: e.target.value,
+        });
+    }
     function handleApply(extensions: Module["extensions"]) {
         replaceModule({
             ...module,
@@ -224,6 +231,16 @@ export function ModuleForm(props: {
                     rows={2}
                     value={module.comment}
                     onChange={handleComment}
+                />
+            </label>
+            <label>
+                {text("content")}
+                <textarea
+                    className="module-content-editor"
+                    rows={5}
+                    spellCheck={false}
+                    value={module.content}
+                    onChange={handleContent}
                 />
             </label>
             <details>

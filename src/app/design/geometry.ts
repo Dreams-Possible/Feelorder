@@ -10,8 +10,17 @@ export const geometry = {
         columnGap: 16,
         // 封装模块额外预留进入子图按钮的位置。
         enterWidth: 24,
-        // 标题包含分隔线，无端口时只显示标题。
+        // 标题单独占一行。注释和正文为空时不增加高度。
         titleHeight: 28,
+        titleFontSize: 14,
+        detailFontSize: 12,
+        commentLineHeight: 17,
+        contentLineHeight: 18,
+        textPadding: 6,
+        // 正文最多预览四行，长文本不无限撑宽整张图。
+        contentLines: 4,
+        previewWidth: 288,
+        portCommentWidth: 120,
         // 端口中心距大于 20px 的抓取区域，避免相邻行争抢点击。
         rowHeight: 24,
         portPadding: 4,

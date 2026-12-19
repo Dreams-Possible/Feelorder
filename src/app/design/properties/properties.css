@@ -46,6 +46,12 @@
     color: inherit; /* 跟随主题切换文字颜色。 */
     padding: var(--workspace-margin); /* 按统一间距留出输入空间。 */
 }
+.property-window-content textarea.module-content-editor {
+    font-family: var(--design-content-font); /* 与画布预览使用相同的等宽字体，便于对齐缩进。 */
+    line-height: 1.5; /* 多行正文留出半个字高的行间距。 */
+    tab-size: 4; /* 与画布中的制表符宽度保持一致。 */
+    resize: vertical; /* 阅读长正文时可以向下拉长，不改变属性窗的宽度。 */
+}
 .design-color label {
     flex: 1; /* 将重置按钮以外的空间用于颜色预览。 */
 }
