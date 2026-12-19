@@ -14,6 +14,8 @@ export const geometry = {
         titleHeight: 28,
         titleFontSize: 14,
         detailFontSize: 12,
+        // 名称模式放大标题，沿用原来的标题栏高度。
+        overviewTitleSize: 20,
         commentLineHeight: 17,
         contentLineHeight: 18,
         textPadding: 6,
@@ -46,6 +48,9 @@ export const geometry = {
 
     // 画布缩放、交互和连线绘制参数。
     canvas: {
+        // 按缩放后的屏幕字号切换显示，正文不足 9px 只看名称，名称不足 8px 只看轮廓。
+        minDetailSize: 9,
+        minTitleSize: 8,
         // 查看全图时在内容周围留出的空间比例。
         fitPadding: 0.18,
         // 手动放大的最高倍率。

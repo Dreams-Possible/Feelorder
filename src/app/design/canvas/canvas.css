@@ -215,3 +215,33 @@
 .design-stage .react-flow__edge-interaction {
     vector-effect: non-scaling-stroke; /* 缩放后仍按 React Flow 默认的屏幕宽度响应点击。 */
 }
+
+/* 缩小时保留文字占位，端口换行、父框尺寸和连线锚点不随显示等级变化。 */
+.design-stage [data-detail]:not([data-detail="full"]) :is(.module-heading p, .port-label, .module-preview, .react-flow__edge-textwrapper) {
+    visibility: hidden; /* 省去正文、注释、端口名和连线提示的绘制。 */
+}
+.design-stage [data-detail]:not([data-detail="full"]) .module-heading {
+    box-shadow: none; /* 隐去分隔线，避免穿过居中的名称。 */
+}
+.design-stage [data-detail="title"] .contract-node header {
+    font-size: var(--overview-title-size); /* 与 geometry.node.overviewTitleSize 的可读性判断一致。 */
+}
+.design-stage [data-detail="title"] .contract-node:not(.subgraph-node) header {
+    position: absolute; /* 普通模块名称居中，封装模块的标题仍在顶部避开子模块。 */
+    inset: 0 var(--node-inset); /* 沿用两侧端口的文字留白。 */
+    margin-block: auto; /* 在节点内垂直居中。 */
+    justify-content: center; /* 单个模块名水平居中。 */
+}
+.design-stage [data-detail="outline"] .module-heading {
+    visibility: hidden; /* 隐藏标题，保留封装接口两侧的分隔线供连线定位。 */
+}
+.design-stage [data-detail="outline"] .subgraph-enter {
+    visibility: visible; /* 标题隐藏时仍能用键盘聚焦子图入口。 */
+}
+.design-stage [data-detail="outline"] .contract-node:not(:hover, :focus-within) .subgraph-enter {
+    opacity: 0; /* 鼠标或键盘进入模块时再显示箭头。 */
+}
+.design-stage [data-detail="outline"] .contract-node:not(:hover, :focus-within) .react-flow__handle {
+    border-color: transparent; /* 去掉端口描边，保留原有测量尺寸。 */
+    background: linear-gradient(var(--edge), var(--edge)) center / 100% 2px no-repeat border-box; /* 连线止于圆点外沿，用同线宽的短线补到模块边框。 */
+}

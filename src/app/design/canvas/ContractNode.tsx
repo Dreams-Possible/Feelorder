@@ -145,7 +145,7 @@ export function ContractNode({
             const style = {
                 width: geometry.port.size,
                 height: geometry.port.size,
-                background: portColor(
+                "--xy-handle-background-color": portColor(
                     port,
                     type,
                 ),
@@ -252,6 +252,7 @@ export function ContractNode({
                 {
                     "--node-font-size": geometry.node.fontSize + "px",
                     "--node-title-size": geometry.node.titleFontSize + "px",
+                    "--overview-title-size": geometry.node.overviewTitleSize + "px",
                     "--node-detail-size": geometry.node.detailFontSize + "px",
                     "--comment-lines": minimum.commentLines,
                     "--node-heading-height": minimum.headingHeight + "px",

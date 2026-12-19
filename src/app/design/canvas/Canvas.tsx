@@ -5,7 +5,9 @@ import {
     Controls,
     MiniMap,
     ReactFlow,
+    useStore,
     type ReactFlowProps,
+    type ReactFlowState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -32,6 +34,14 @@ const multiKeys = [
     "Meta",
 ];
 
+// 画布只订阅显示等级，平移和同一等级内的缩放不改变节点内容。
+function displayLevel(state: ReactFlowState) {
+    const zoom = state.transform[2];
+    if (geometry.node.detailFontSize * zoom >= geometry.canvas.minDetailSize) return "full";
+    if (geometry.node.overviewTitleSize * zoom >= geometry.canvas.minTitleSize) return "title";
+    return "outline";
+}
+
 // 页面决定打开哪一层、查看哪个对象，画布负责完成具体交互。
 interface CanvasProps {
     diagram: Diagram;
@@ -54,6 +64,7 @@ interface CanvasProps {
 // 内置控制栏和大纲共用同一视口，子图接口只用来接线和查看父模块。
 export function Canvas(props: CanvasProps) {
     const { theme } = useTheme();
+    const level = useStore(displayLevel);
     const graph = useGraph(
         props.diagram,
         props.index,
@@ -122,9 +133,11 @@ export function Canvas(props: CanvasProps) {
 
     return (
         <ReactFlow<ContractNodeType>
+            data-detail={level}
             nodes={graph.nodes}
             edges={graph.edges}
             nodeTypes={nodeTypes}
+            onlyRenderVisibleElements={true}
             elevateEdgesOnSelect={true}
             onNodesChange={graph.handleNodesChange}
             onNodeClick={events.onNodeClick}
