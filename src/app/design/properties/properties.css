@@ -1,0 +1,96 @@
+/* 属性浮窗由父画布约束位置，标题和缩放手柄不随正文滚动。 */
+.design-page .property-window {
+    position: absolute; /* 浮窗定位以当前画布为准。 */
+    z-index: 10; /* 高于 React Flow 的面板与小地图。 */
+    box-sizing: border-box; /* 确保边框处于计算出的画布边界内。 */
+    display: flex; /* 将标题与滚动表单分开。 */
+    flex-direction: column; /* 标题固定在表单上方。 */
+    background: var(--theme-color-surface); /* 与工作区面板保持一致。 */
+    border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 区分属性面板与节点。 */
+    border-radius: var(--workspace-card-radius); /* 沿用工作区面板圆角。 */
+    box-shadow: 0 4px 16px rgb(0 0 0 / 20%); /* 沿用 workspace.css 中弹出菜单的投影。 */
+}
+.property-window-title, .design-section-title, .design-color {
+    display: flex; /* 字段操作与名称同行。 */
+    align-items: center; /* 按钮与标签垂直居中。 */
+    justify-content: space-between; /* 操作靠近行末。 */
+    gap: var(--workspace-margin); /* 按钮间使用工作区统一间距。 */
+}
+.property-window-title {
+    padding: var(--workspace-activity-lane) 1em; /* 横向与正文对齐并保留可拖动区域。 */
+    cursor: move; /* 提示标题可以移动。 */
+    touch-action: none; /* 拖动浮窗时禁止浏览器平移。 */
+    user-select: none; /* 移动窗口时避免选择标题。 */
+    border-bottom: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 标出正文滚动区域。 */
+}
+.property-window-content {
+    overflow: auto; /* 保持浮窗高度并允许滚动表单。 */
+    padding: 4px 12px 16px; /* 底部额外空出一个字高避开缩放手柄。 */
+    overflow-wrap: anywhere; /* 很长的模块编号可以折行。 */
+}
+.property-window-content :is(label, details, section, .design-port) {
+    display: block; /* 各个属性使用独立的行。 */
+    margin-block: var(--workspace-activity-lane); /* 按工作区活动栏留白分隔属性。 */
+}
+.property-window-content summary {
+    cursor: pointer; /* 提示可以展开附加字段。 */
+}
+.property-window-content :is(input, select, textarea) {
+    width: 100%; /* 随浮窗宽度调整输入区域。 */
+    min-width: 0; /* 端口名与删除按钮可以在窄窗共存。 */
+    box-sizing: border-box; /* 输入框留白不超出表单。 */
+    border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 区分可编辑字段与说明文本。 */
+    border-radius: var(--workspace-small-radius); /* 沿用工作区小按钮圆角。 */
+    font: inherit; /* 与属性标签共用工作区字体。 */
+    background: var(--theme-color-background); /* 输入区使用编辑区底色。 */
+    color: inherit; /* 跟随主题切换文字颜色。 */
+    padding: var(--workspace-margin); /* 按统一间距留出输入空间。 */
+}
+.design-color label {
+    flex: 1; /* 将重置按钮以外的空间用于颜色预览。 */
+}
+
+.design-port-row {
+    display: grid; /* 名称、类型和移除入口共用一行。 */
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; /* 名称获得更多空间。 */
+    gap: var(--workspace-margin); /* 沿用工作区控件间距。 */
+}
+.design-port summary, .design-extensions, .design-json [role="status"] {
+    font-size: 12px; /* 低频选项使用工作区状态栏字号。 */
+    color: var(--theme-color-text-muted); /* 突出主要的名称与类型。 */
+}
+.design-extensions {
+    margin-block: var(--workspace-margin); /* 与常规字段隔开。 */
+}
+.design-json {
+    width: min(420px, 85vw); /* 容纳嵌套对象并适配窄窗。 */
+    box-sizing: border-box; /* 内边距计入宽度。 */
+    background: var(--theme-color-surface); /* 复用面板底色。 */
+    color: var(--theme-color-text); /* 沿用工作区正文对比度。 */
+    border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 与窗口边框统一。 */
+    border-radius: var(--workspace-card-radius); /* 和前置窗口保持一致。 */
+}
+.design-json::backdrop {
+    background: rgb(0 0 0 / 32%); /* 突出正在确认的扩展字段。 */
+}
+.design-json textarea {
+    margin-block: 8px; /* 与编辑标题和消息分开。 */
+    font-family: Consolas, monospace; /* 使嵌套缩进对齐。 */
+}
+.design-json > div {
+    margin-top: 8px; /* 留出错误消息空间。 */
+    text-align: right; /* 确认按钮位于右下角。 */
+}
+.design-json .design-apply {
+    color: var(--accent); /* 标出写回文档的操作。 */
+}
+.design-page .property-window-resize {
+    position: absolute; /* 缩放手柄独立于滚动表单。 */
+    bottom: 0; /* 固定在浮窗底边。 */
+    right: 0; /* 固定在浮窗右侧。 */
+    cursor: nwse-resize; /* 提示沿对角线缩放。 */
+    touch-action: none; /* 缩放手势仅改变浮窗大小。 */
+}
+.property-window [role="alert"], .design-page .design-danger {
+    color: var(--warning); /* 标出错误提示和删除操作。 */
+}

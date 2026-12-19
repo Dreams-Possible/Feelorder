@@ -99,23 +99,14 @@ function register<T>(registration: WorkRegistration<T>) {
         }
     }
 
-    // 取消选择或读取失败时保留原文件，未保存的内容不能被直接替换。
+    // 一个窗口只打开一份工作区文件，先关闭当前文件才能再次打开。
     async function open() {
-        if (current?.modified) {
-            throw new Error("请先保存当前工作区文件");
+        if (current) {
+            throw new Error("请先关闭当前工作区文件");
         }
         const next = await registration.open();
         if (!next) {
             return;
-        }
-        if (current) {
-            try {
-                await registration.close(current.id);
-            } catch (error) {
-                // 旧文件未能关闭，释放本次新打开的文件。
-                await registration.close(next.id);
-                throw error;
-            }
         }
         publish({
             ...next,

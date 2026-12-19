@@ -1,0 +1,164 @@
+/* 侧栏标题与打开提示沿用工作区字号和边距。 */
+.design-sidebar {
+    padding-inline: var(--workspace-activity-lane); /* 和活动栏图标两侧的留白保持一致。 */
+}
+
+.design-sidebar h2 {
+    margin: 0; /* 去掉浏览器标题外边距，避免增加标题区高度。 */
+    font-size: inherit; /* 沿用工作区的导航字号。 */
+    line-height: var(--workspace-title-height); /* 对齐 VS Code workbench/browser/part.ts 的 TITLE_HEIGHT。 */
+}
+
+.design-sidebar p {
+    margin: var(--workspace-margin) 0; /* 空状态与标题间留出一份工作区间距。 */
+    color: var(--theme-color-text-muted); /* 区分操作提示与模块名称。 */
+}
+
+.design-tree-row {
+    display: grid; /* 箭头和定位按钮分别响应鼠标。 */
+    grid-template-columns: 20px minmax(0, 1fr); /* 无子项时留出相同的箭头位。 */
+    height: 22px; /* 沿用工作区参考的 VS Code 资源管理器行高。 */
+}
+.design-children {
+    margin-inline-start: 12px; /* 每级缩进略小于树图标，给长模块名留宽度。 */
+}
+.design-tree-row button {
+    display: flex; /* 图标和模块名称在同一行。 */
+    align-items: center; /* 居中对齐折叠箭头和名称。 */
+    gap: 6px; /* 将图标与名称分开。 */
+    padding: 0; /* 整个行高作为点击区。 */
+    background: transparent; /* 行背景由父级统一控制。 */
+    color: inherit; /* 跟随工作区明暗主题。 */
+    border: none; /* 使用树形列表外观。 */
+    cursor: pointer; /* 明确名称和箭头均可点击。 */
+}
+.design-tree-row svg, .design-toolbar svg {
+    flex-shrink: 0; /* 长名称不能压扁图标。 */
+}
+.design-tree-row:hover {
+    background: var(--theme-color-status-hover); /* 指示当前指针所在的整行。 */
+}
+.design-toggle {
+    justify-content: center; /* 箭头居中放置。 */
+}
+.design-leaf {
+    grid-column: 2; /* 有无子项都从名称列开始。 */
+    min-width: 0; /* 让名称列允许截断。 */
+}
+.design-leaf span, .design-toolbar nav > button, .design-dropdown button {
+    overflow: hidden; /* 长名称不挤走命令。 */
+    text-overflow: ellipsis; /* 完整名称通过悬停提示展示。 */
+    white-space: nowrap; /* 不因名称折行改变工作区高度。 */
+}
+.design-page {
+    container-type: inline-size; /* 按编辑页宽度响应侧栏拖动。 */
+}
+.design-surface {
+    position: absolute; /* 画布与属性浮窗互为同级，按键范围独立。 */
+    inset: 0; /* 占满工具栏下面的画布区域。 */
+}
+.design-page :focus-visible, .design-sidebar button:focus-visible {
+    outline: 1px solid var(--accent, var(--theme-color-accent)); /* 用主题强调色标示键盘焦点。 */
+    outline-offset: -1px; /* 避免轮廓被父容器裁切。 */
+}
+.design-toolbar, .design-toolbar > *, .design-type-list {
+    display: flex; /* 将同组命令并排。 */
+    align-items: center; /* 垂直对齐图标和文字。 */
+    gap: var(--workspace-margin); /* 命令之间保持工作区间距。 */
+}
+.design-toolbar {
+    height: 32px; /* 24px 操作区上下各预留约 4px。 */
+    box-sizing: border-box; /* 分隔线包含在工具栏高度内。 */
+    padding-inline: 6px; /* 与侧栏和标签起始间隙协调。 */
+    justify-content: space-between; /* 左导航、右命令。 */
+    border-bottom: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 分开导航与画布。 */
+}
+.design-toolbar nav {
+    min-width: 0; /* 层级过长时优先压缩名称。 */
+}
+.design-toolbar nav > button:first-child, .design-actions {
+    flex-shrink: 0; /* 根图入口和常用命令始终可见。 */
+}
+.design-toolbar button {
+    min-height: 24px; /* 16px 图标外提供操作余量。 */
+    min-width: 24px; /* 保留紧凑的正方形点击范围。 */
+}
+.design-actions > button, .design-popover > button {
+    display: flex; /* 图标与操作名水平排列。 */
+    align-items: center; /* 居中显示图标。 */
+    justify-content: center; /* 在紧凑按钮中居中图标。 */
+    gap: 4px; /* 图标不贴文字。 */
+}
+.design-dropdown {
+    position: absolute; /* 展开命令时不推移画布。 */
+    top: 100%; /* 菜单对齐按钮底边。 */
+    z-index: 30; /* 菜单覆盖画布及属性窗。 */
+    display: grid; /* 每个命令独占一行。 */
+    min-width: 10em; /* 容纳常用操作名。 */
+    max-width: 60cqw; /* 限制深层导航的菜单宽度。 */
+    max-height: 50vh; /* 深层菜单允许滚动。 */
+    overflow: auto; /* 超过可用高度后只滚动菜单。 */
+    background: var(--theme-color-menu); /* 菜单沿用工作区配色。 */
+    border: var(--workspace-card-border) solid var(--theme-color-menu-border); /* 在画布上界定边缘。 */
+    border-radius: var(--workspace-small-radius); /* 与工作区按钮保持同一圆角。 */
+    padding: var(--workspace-margin); /* 提供悬停底色的边距。 */
+    box-shadow: 0 4px 16px rgb(0 0 0 / 15%); /* 沿用工作区菜单投影范围。 */
+}
+.design-toolbar .design-dropdown button {
+    text-align: left; /* 命令名称对齐。 */
+}
+.design-popover {
+    position: relative; /* 菜单跟随入口。 */
+}
+.design-actions .design-dropdown {
+    right: 0; /* 右侧菜单向左展开。 */
+}
+@container (max-width: 440px) {
+    .design-add span {
+        display: none; /* 窄编辑区保留加号和无障碍名称。 */
+    }
+}
+@container (max-width: 280px) {
+    .design-toolbar, .design-toolbar > * {
+        gap: 0; /* 极窄画布优先保留点击区。 */
+    }
+    .design-toolbar button {
+        padding-inline: 3px; /* 压缩图标左右留白。 */
+    }
+}
+.design-type-list {
+    flex-wrap: wrap; /* 窄面板中的多个类型自动换行。 */
+}
+.design-toolbar button, .property-window button, .contract-node button {
+    border: 0; /* 使用悬停背景呈现可操作区域。 */
+    background: transparent; /* 普通命令融入所在面板。 */
+    border-radius: var(--workspace-small-radius); /* 沿用工作区按钮圆角。 */
+    padding: var(--workspace-margin) var(--workspace-activity-lane); /* 与标题栏菜单左右留白一致。 */
+    cursor: pointer; /* 标明可点击操作。 */
+    color: inherit; /* 使用当前面板文字颜色。 */
+}
+.design-page :is(.design-toolbar, .property-window, .contract-node) button:enabled:hover,
+.design-type-list button[aria-pressed="true"] {
+    background: var(--theme-color-activity-active); /* 选中和悬停采用活动入口反馈。 */
+}
+.design-page button:disabled {
+    color: var(--theme-color-text-muted); /* 弱化当前不能执行的操作。 */
+    cursor: not-allowed; /* 提示操作受限。 */
+}
+.design-toolbar .design-add {
+    color: var(--accent); /* 突出新建模块操作。 */
+}
+.design-hint {
+    margin: 1em; /* 文件关闭时提示与页面边缘相隔一个字宽。 */
+}
+.design-notice {
+    position: absolute; /* 提示不参与图形坐标计算。 */
+    top: 10%; /* 靠近画布顶部，避开中心模块与底部控制区。 */
+    width: 100%; /* 以画布宽度居中提示。 */
+    text-align: center; /* 提示对齐画布中心。 */
+    pointer-events: none; /* 允许透过提示操作节点。 */
+}
+.design-notice span {
+    background: var(--theme-color-surface); /* 保证提示在连线上仍能读清。 */
+    padding: var(--workspace-margin); /* 提示文字与底色边缘留出工作区间距。 */
+}

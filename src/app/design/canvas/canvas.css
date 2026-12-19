@@ -1,0 +1,136 @@
+/* 画布使用工作区现有颜色，几何尺寸由 geometry.ts 统一计算。 */
+.design-page {
+    height: 100%; /* 占满当前标签的可用区域。 */
+    display: grid; /* 让工具条与画布分行。 */
+    grid-template-rows: auto minmax(0, 1fr); /* 剩余高度全部用于图形，避免节点撑高工作区。 */
+    --grid: var(--theme-color-surface-border); /* 用面板分隔色弱化背景网格。 */
+    --edge: var(--theme-color-text-muted); /* 普通连线与辅助文字同色。 */
+    --accent: var(--theme-color-accent); /* 选中模块使用主题强调色。 */
+    --warning: #e28136; /* 类型不匹配的连线使用橙色，以便与蓝色选择轮廓区分。 */
+    --mini-mask: color-mix(in srgb, var(--theme-color-background) 70%, transparent); /* 小地图可见区以外保留三成节点颜色。 */
+}
+.design-stage {
+    position: relative; /* 限制浮窗和操作提示的定位范围。 */
+    min-width: 0; /* 窄窗口仍可完整展示画布视口。 */
+    overflow: hidden; /* 裁去跨出当前编辑区的图形。 */
+}
+.design-stage .react-flow {
+    --xy-background-color: var(--theme-color-background); /* 画布与编辑区底色一致。 */
+    --xy-minimap-background-color: var(--theme-color-surface); /* 小地图沿用浮动面板底色。 */
+}
+.design-stage .react-flow__minimap {
+    max-width: 25%; /* 小窗口中为主图和缩放控件至少保留四分之三的宽度。 */
+    overflow: hidden; /* 限制小地图内容不遮盖其他控件。 */
+}
+.design-stage .react-flow__minimap svg {
+    max-width: 100%; /* 跟随小地图容器缩小。 */
+    height: auto; /* 保留小地图原始宽高比。 */
+}
+/* 模块边框与端口定位使用同一尺寸。 */
+.contract-node {
+    box-sizing: border-box; /* 预计算尺寸已包含边框。 */
+    width: 100%; /* 跟随节点水平调整大小。 */
+    height: 100%; /* 跟随节点垂直调整大小。 */
+    background: var(--theme-color-surface); /* 区分模块与背景。 */
+    color: var(--theme-color-text); /* 明暗主题沿用主文字色。 */
+    border: var(--node-border-width, var(--workspace-card-border)) solid color-mix(in srgb, var(--edge) 70%, var(--theme-color-surface)); /* 边框宽度与 geometry.node.borderWidth 对齐。 */
+    border-radius: var(--workspace-small-radius); /* 小圆角区分节点与外层面板。 */
+    font-size: var(--node-font-size); /* 使用 geometry.node.fontSize 统一标题和端口字号。 */
+}
+.contract-node.is-selected {
+    border-color: var(--accent); /* 选中时沿用模块自身的圆角和边框宽度。 */
+}
+.contract-node .design-resize-zone {
+    opacity: 0; /* 隐藏四角方块和直线描边，保留边角拖动区域及缩放光标。 */
+}
+.contract-node.interface-node {
+    border-style: dashed; /* 标明来自上级封装模块的虚拟接口。 */
+}
+.contract-node header {
+    box-sizing: border-box; /* 标题高度已包含分隔线。 */
+    height: var(--node-title-height); /* 与 node.titleHeight 一致，首行端口从标题下方开始。 */
+    display: flex; /* 并排放置模块名称与子图入口。 */
+    align-items: center; /* 标题在固定高度中居中。 */
+    justify-content: space-between; /* 子图入口保持在标题末尾。 */
+    padding-inline: calc(var(--node-inset) - var(--node-border-width)); /* 与边框外侧起算的端口文字对齐。 */
+    border-bottom: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 分开模块名称和端口。 */
+}
+.contract-node.no-ports header {
+    border: 0; /* 没有端口时不留空行或分隔线。 */
+}
+.contract-node strong {
+    font-weight: 600; /* 同字号下用字重区分标题。 */
+}
+.contract-node strong, .contract-node .port-row span {
+    display: block; /* 端口名按所在列计算可用宽度。 */
+    white-space: nowrap; /* 避免换行改变端口垂直位置。 */
+    overflow: hidden; /* 限制长名称进入相邻列。 */
+    text-overflow: ellipsis; /* 提示名称显示不完整。 */
+}
+.contract-node .subgraph-enter {
+    flex-shrink: 0; /* 优先保留子图入口可操作宽度。 */
+}
+.contract-node .port-columns {
+    display: flex; /* 输入靠左，输出靠右。 */
+    gap: var(--node-column-gap); /* 两列文字留出 geometry.node.columnGap。 */
+    box-sizing: border-box; /* 上下留白包含在端口区高度内。 */
+    height: calc(100% - var(--node-title-height)); /* 标题下方的剩余空间留给端口。 */
+    padding-block: var(--port-padding); /* 外侧行按 geometry.node.portPadding 留白。 */
+}
+.contract-node .inputs, .contract-node .outputs {
+    display: flex; /* 每一侧各自分配行高。 */
+    flex-direction: column; /* 保留文档中的端口顺序。 */
+    flex: 1; /* 只有一侧有端口时占用整行。 */
+    min-width: 0; /* 长名称允许省略。 */
+}
+.contract-node .inputs:not(:only-child) {
+    flex: 0 0 calc((100% - var(--node-column-gap)) / 2 + var(--node-column-offset)); /* 根据两列的名称宽度差移动分界。 */
+}
+.contract-node .port-row {
+    position: relative; /* 原生 Handle 相对该行的外沿和中线定位。 */
+    flex: 1; /* 拉伸时端口随行高均匀移动。 */
+    display: flex; /* 端口文字与圆点垂直对齐。 */
+    align-items: center; /* 对齐 React Flow 的默认 50% 高度。 */
+}
+.contract-node .inputs .port-row {
+    padding-left: calc(var(--node-inset) - var(--node-border-width)); /* 与标题起点一致。 */
+}
+.contract-node .outputs .port-row {
+    justify-content: flex-end; /* 输出名称靠近右侧端口。 */
+    padding-right: calc(var(--node-inset) - var(--node-border-width)); /* 与输入侧的留白对称。 */
+}
+.contract-node .react-flow__handle-left {
+    left: calc(var(--node-border-width) / -2); /* 圆心从内容左沿移到边框中线。 */
+}
+.contract-node .react-flow__handle-right {
+    right: calc(var(--node-border-width) / -2); /* 改名导致宽度变化时圆点始终贴住右边框。 */
+}
+.contract-node .react-flow__handle {
+    z-index: 12; /* 端口位于缩放手柄上方，允许从边线开始接线。 */
+}
+.contract-node .react-flow__handle::before {
+    content: ""; /* 生成透明连接热区。 */
+    position: absolute; /* 热区以端口中心为基准。 */
+    inset: -6px; /* 10px 圆点扣除两侧边框后扩为 20px 热区。 */
+}
+/* 使用 React Flow 自带的曲线和透明点击区域，随模块一起平移缩放。 */
+.design-stage .react-flow__edge {
+    --xy-edge-stroke: var(--edge); /* 普通连线与辅助文字同色。 */
+    --xy-edge-stroke-selected: var(--edge); /* 选中时加粗，保留类型告警的颜色。 */
+    --xy-edge-stroke-width: 2; /* 沿用设计画布原始倍率下的线宽。 */
+    cursor: pointer; /* 单击选择，双击查看属性。 */
+}
+.design-stage .react-flow__edge.connection-warning {
+    --xy-edge-stroke: var(--warning); /* 标出两端类型不匹配的连线。 */
+    --xy-edge-stroke-selected: var(--warning); /* 选中后仍显示告警。 */
+    --xy-edge-label-color: var(--warning); /* 类型提示与连线同色。 */
+}
+.design-stage .react-flow__edge.selected {
+    --xy-edge-stroke-width: 3; /* 选中的连线比普通连线加粗一级。 */
+}
+.design-stage .react-flow__edge:focus-visible .react-flow__edge-path {
+    stroke: var(--accent); /* 键盘聚焦时提示当前可操作的连线。 */
+}
+.design-stage .react-flow__edge-interaction {
+    vector-effect: non-scaling-stroke; /* 缩放后仍按 React Flow 默认的屏幕宽度响应点击。 */
+}
