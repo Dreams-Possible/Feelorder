@@ -113,6 +113,27 @@
     position: absolute; /* 热区以端口中心为基准。 */
     inset: -6px; /* 10px 圆点扣除两侧边框后扩为 20px 热区。 */
 }
+/* 父节点只在两侧布置接口，中间由 React Flow 放置子模块。 */
+.contract-node.subgraph-node {
+    background: var(--theme-color-background); /* 让子图内部与普通模块区分开。 */
+}
+.contract-node.subgraph-node header {
+    background: var(--theme-color-surface); /* 标题栏标出可拖动的整组范围。 */
+    border-radius: inherit; /* 顶部贴合外框。 */
+}
+.subgraph-node .port-columns .inputs {
+    flex: 0 0 var(--input-width); /* 按输入名称和两端的接线留白确定宽度。 */
+    border-right: var(--node-border-width) solid var(--theme-color-surface-border); /* 分隔输入接口与内部节点。 */
+}
+.subgraph-node .port-columns .outputs {
+    flex: 0 0 var(--output-width); /* 输出端口与外框右侧对齐。 */
+    margin-left: auto; /* 无输入时也靠右。 */
+    border-left: var(--node-border-width) solid var(--theme-color-surface-border); /* 分隔输出接口与内部节点。 */
+}
+.subgraph-node .port-columns .port-row {
+    justify-content: center; /* 名称位于内外两个接线点之间。 */
+    padding-inline: calc(var(--node-inset) - var(--node-border-width)); /* 内外两侧都要给端口留白。 */
+}
 /* 使用 React Flow 自带的曲线和透明点击区域，随模块一起平移缩放。 */
 .design-stage .react-flow__edge {
     --xy-edge-stroke: var(--edge); /* 普通连线与辅助文字同色。 */

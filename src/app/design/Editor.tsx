@@ -299,7 +299,7 @@ function Page(props: {
         <div className="design-page">
             <Toolbar
                 trail={trail}
-                selectedCount={selected.length}
+                canWrap={commands.canWrap}
                 group={group}
                 canInspect={canInspect}
                 canDelete={selected.length > 0 || edge !== null}

@@ -43,11 +43,17 @@ export function useCommands(
         }
         remove(modules);
     }
+    // 内嵌节点在它们自己的图中封装。不同父级的选区不能合并坐标。
+    const parentId = index.byId.get(modules[0])?.parentId;
+    const canWrap = parentId !== undefined && modules.every((id) => {
+        return index.byId.get(id)?.parentId === parentId;
+    });
     // 封装后选中新生成的父模块。
     function wrap() {
+        if (!canWrap) return;
         const id = groupModulesInScope(
             modules,
-            scope,
+            parentId,
             text("group"),
         );
         selectModules([id]);
@@ -64,6 +70,7 @@ export function useCommands(
         );
     }
     return {
+        canWrap,
         removeOne,
         removeSelected,
         wrap,

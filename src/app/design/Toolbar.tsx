@@ -20,7 +20,7 @@ import { useDesignText } from "./messages";
 
 interface ToolbarProps {
     trail: Module[];
-    selectedCount: number;
+    canWrap: boolean;
     group?: Module;
     canInspect: boolean;
     canDelete: boolean;
@@ -205,7 +205,7 @@ export function Toolbar(props: ToolbarProps) {
                     {enter}
                     {interfaces}
                     <button
-                        disabled={!props.selectedCount}
+                        disabled={!props.canWrap}
                         onClick={props.onWrap}
                     >
                         {text("wrap")}

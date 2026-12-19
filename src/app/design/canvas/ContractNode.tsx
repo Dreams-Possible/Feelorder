@@ -24,6 +24,11 @@ import { geometry } from "../geometry";
 import { useDesignText } from "../messages";
 import { portColor } from "../colors";
 
+import type { ContentArea } from "./nestedLayout";
+import {
+    handleId,
+    type Position as Point,
+} from "./subgraphView";
 import type { nodeGeometry } from "./nodeGeometry";
 
 // 画布节点携带模块声明及类型目录，用于显示端口类型名称。
@@ -35,6 +40,8 @@ export type ContractNodeType = Node<
             string,
             DataType
         >;
+        content?: ContentArea;
+        origin?: Point;
         resizable?: boolean;
         boundary?: "input" | "output";
         onEnter: (id: string) => void;
@@ -64,28 +71,31 @@ export function ContractNode({
         minimum,
     } = data;
 
-    // 同一尺寸下也可能增删或更换端口。普通拉伸由 React Flow 自行测量。
+    // 即使外框大小不变，端口增删和封装接口列宽变化也需要重新定位接线。
     const updateNodeInternals = useUpdateNodeInternals();
-    const portIds = JSON.stringify([
+    const portLayout = JSON.stringify([
+        minimum.inputWidth,
+        minimum.outputWidth,
         module.inputs.map(portId),
         module.outputs.map(portId),
     ]);
-    const previous = useRef(portIds);
+    const previous = useRef(portLayout);
     useLayoutEffect(
         () => {
-            if (previous.current === portIds) return;
-            previous.current = portIds;
+            if (previous.current === portLayout) return;
+            previous.current = portLayout;
             updateNodeInternals(id);
         },
         [
             id,
-            portIds,
+            portLayout,
             updateNodeInternals,
         ],
     );
 
     let className = "contract-node";
-    if (!module.inputs.length && !module.outputs.length) className += " no-ports";
+    if (module.subgraph) className += " subgraph-node";
+    else if (!module.inputs.length && !module.outputs.length) className += " no-ports";
     if (selected) className += " is-selected";
     if (data.boundary) className += " interface-node interface-" + data.boundary;
     // 同一侧的端口均分可用高度，圆点跟随所在行移动。
@@ -94,7 +104,11 @@ export function ContractNode({
         if (!ports.length) return null;
         let side = Position.Right;
         let kind: "source" | "target" = "source";
+        let innerSide = Position.Left;
+        let innerKind: "source" | "target" = "target";
         if (direction === "inputs") {
+            innerSide = Position.Right;
+            innerKind = "source";
             side = Position.Left;
             kind = "target";
         }
@@ -111,6 +125,31 @@ export function ContractNode({
                 .join("\n");
             let name = port.name;
             if (!name) name = text("unnamedPort");
+            const style = {
+                width: geometry.port.size,
+                height: geometry.port.size,
+                background: portColor(
+                    port,
+                    type,
+                ),
+            };
+            // 父图接外侧，子图接内侧。两段线可以独立选择和删除。
+            let inner;
+            if (module.subgraph) {
+                inner = (
+                    <Handle
+                        id={handleId(
+                            port.id,
+                            true,
+                        )}
+                        className="inner-port"
+                        type={innerKind}
+                        position={innerSide}
+                        onClick={stopClick}
+                        style={style}
+                    />
+                );
+            }
             return (
                 <div
                     className="port-row"
@@ -118,19 +157,16 @@ export function ContractNode({
                 >
                     <span title={title}>{name}</span>
                     <Handle
-                        id={encodeURIComponent(port.id)}
+                        id={handleId(
+                            port.id,
+                            false,
+                        )}
                         type={kind}
                         position={side}
                         onClick={stopClick}
-                        style={{
-                            width: geometry.port.size,
-                            height: geometry.port.size,
-                            background: portColor(
-                                port,
-                                type,
-                            ),
-                        }}
+                        style={style}
                     />
+                    {inner}
                 </div>
             );
         }
@@ -186,6 +222,8 @@ export function ContractNode({
             style={
                 {
                     "--node-font-size": geometry.node.fontSize + "px",
+                    "--input-width": minimum.inputWidth + "px",
+                    "--output-width": minimum.outputWidth + "px",
                     "--node-column-offset": minimum.columnOffset + "px",
                     "--node-inset": geometry.node.inset + "px",
                     "--node-column-gap": geometry.node.columnGap + "px",

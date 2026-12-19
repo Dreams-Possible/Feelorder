@@ -1,4 +1,4 @@
-// 将当前层的真实模块和封装接口转换成画布上的模块与连线。
+// 从当前图向下展开全部层级。只有独立进入的图需要两侧的临时接口。
 import type {
     Connection,
     Endpoint,
@@ -6,13 +6,13 @@ import type {
     Module,
 } from "../../share/document";
 import type { indexModules } from "../hierarchy";
-import { geometry } from "../geometry";
 
 // 每份画布分配一对临时编号，避免封装接口和真实模块混淆。
 export interface BoundaryIds {
     input: string;
     output: string;
 }
+// 每个模块的位置以它所属的图为原点。
 export type Position = Layout["position"];
 // 通过模块编号查找保存的位置。
 export function indexLayout(layout: Layout[]) {
@@ -37,6 +37,16 @@ export function projectModules(
     },
 ) {
     const children = index.children.get(scopeId) ?? [];
+    // React Flow 要求父节点排在子节点之前。按层追加，保留同层文档顺序。
+    const modules = [...children];
+    const scopes = new Set([scopeId]);
+    for (const module of modules) {
+        if (!module.subgraph) continue;
+        scopes.add(module.id);
+        const nested = index.children.get(module.id);
+        if (!nested) continue;
+        for (const child of nested) modules.push(child);
+    }
     const owner = index.byId.get(scopeId);
     const boundaries = new Map<
         string,
@@ -44,7 +54,8 @@ export function projectModules(
     >();
     if (!owner)
         return {
-            modules: children,
+            modules,
+            scopes,
             children,
             boundaries,
         };
@@ -79,25 +90,29 @@ export function projectModules(
     return {
         modules: [
             input,
-            ...children,
+            ...modules,
             output,
         ],
         children,
+        scopes,
         boundaries,
     };
 }
 
-// 将当前子图的接口连接到画布两侧的临时节点。
+// 每条线仍对应一条文档连接。只有本次单独打开的子图使用左右临时端子。
 export function projectConnections(
     links: Connection[],
+    scopes: ReadonlySet<string>,
     scopeId: string,
     ids: BoundaryIds,
 ) {
     const connections = links.filter((link) => {
-        return link.scopeId === scopeId;
+        return scopes.has(link.scopeId);
     });
     if (!scopeId) return connections;
     return connections.map((connection) => {
+        // 仍在画面内的封装模块自行承载接口，父图与子图的连线保持独立。
+        if (connection.scopeId !== scopeId) return connection;
         let {
             from,
             to,
@@ -119,78 +134,39 @@ export function projectConnections(
         };
     });
 }
-// 只读取当前层的坐标，并将图的输入和输出接口放到两侧。
-export function projectPositions(
-    view: ReturnType<typeof projectModules>,
-    layout: ReadonlyMap<
-        string,
-        Position
-    >,
-    sizes: ReadonlyMap<
-        string,
-        {
-            width: number;
-            height: number;
-        }
-    >,
+// 接口的内外手柄共享一个文档端口。编码后的编号不含冒号，可安全区分两侧。
+const innerPrefix = "inner:";
+
+// 内侧手柄的编号仅供 React Flow 使用。
+export function handleId(
+    portId: string,
+    inner: boolean,
 ) {
-    const positions = new Map<
-        string,
-        Position
-    >();
-    let left = Infinity,
-        top = Infinity,
-        right = -Infinity,
-        bottom = -Infinity;
-    for (const module of view.children) {
-        const position = layout.get(module.id)!;
-        positions.set(
-            module.id,
-            position,
-        );
-        if (view.boundaries.size) {
-            const size = sizes.get(module.id)!;
-            left = Math.min(
-                left,
-                position.x,
-            );
-            top = Math.min(
-                top,
-                position.y,
-            );
-            right = Math.max(
-                right,
-                position.x + size.width,
-            );
-            bottom = Math.max(
-                bottom,
-                position.y + size.height,
-            );
-        }
-    }
-    if (!view.children.length) {
-        left = 0;
-        top = 0;
-        right = geometry.subgraph.emptyWidth;
-        bottom = geometry.subgraph.emptyHeight;
-    }
-    for (const [
-        id,
-        direction,
-    ] of view.boundaries) {
-        const size = sizes.get(id)!;
-        let x = right + geometry.subgraph.interfaceGap;
-        if (direction === "input") x = left - geometry.subgraph.interfaceGap - size.width;
-        positions.set(
-            id,
-            {
-                x,
-                y: (top + bottom - size.height) / 2,
-            },
-        );
-    }
-    return positions;
+    const id = encodeURIComponent(portId);
+    if (inner) return innerPrefix + id;
+    return id;
 }
+
+// 从手柄朝向确定连线所属图。外侧属于父图，内侧属于模块自己的子图。
+export function resolveHandle(
+    module: Module,
+    handle: string,
+) {
+    let scope = module.parentId;
+    let id = handle;
+    if (handle.startsWith(innerPrefix)) {
+        scope = module.id;
+        id = handle.slice(innerPrefix.length);
+    }
+    return {
+        scope,
+        endpoint: {
+            moduleId: module.id,
+            portId: decodeURIComponent(id),
+        },
+    };
+}
+
 // 子图内部的接线落到父模块的接口上，文档中只记录真实的端点编号。
 export function documentEndpoint(
     endpoint: Endpoint,
@@ -210,13 +186,26 @@ export function portsMatch(
         string,
         Module
     >,
+    scopeId: string,
     from: Endpoint,
     to: Endpoint,
 ) {
-    const output = modules.get(from.moduleId)?.outputs.find((port) => {
+    const source = modules.get(from.moduleId);
+    const target = modules.get(to.moduleId);
+    if (!source || !target) return false;
+
+    // 连接必须属于同一张图。封装模块朝内的端口方向与对外声明相反。
+    let outputs = source.outputs;
+    let inputs = target.inputs;
+    if (source.id === scopeId && source.subgraph) outputs = source.inputs;
+    else if (source.parentId !== scopeId) return false;
+    if (target.id === scopeId && target.subgraph) inputs = target.outputs;
+    else if (target.parentId !== scopeId) return false;
+
+    const output = outputs.find((port) => {
         return port.id === from.portId;
     });
-    const input = modules.get(to.moduleId)?.inputs.find((port) => {
+    const input = inputs.find((port) => {
         return port.id === to.portId;
     });
     return output !== undefined && output.typeId === input?.typeId;
