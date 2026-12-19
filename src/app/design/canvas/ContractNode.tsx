@@ -1,4 +1,4 @@
-// 显示模块名称、左右端口和选择状态。
+// 在模块名称下显示用途，端口旁显示各自的注释，底部预览模块正文。
 import {
     useLayoutEffect,
     useRef,
@@ -24,12 +24,14 @@ import { geometry } from "../geometry";
 import { useDesignText } from "../messages";
 import { portColor } from "../colors";
 
-import type { ContentArea } from "./nestedLayout";
+import type {
+    ContentArea,
+    nodeGeometry,
+} from "./nodeGeometry";
 import {
     handleId,
     type Position as Point,
 } from "./subgraphView";
-import type { nodeGeometry } from "./nodeGeometry";
 
 // 画布节点携带模块声明及类型目录，用于显示端口类型名称。
 export type ContractNodeType = Node<
@@ -40,7 +42,7 @@ export type ContractNodeType = Node<
             string,
             DataType
         >;
-        content?: ContentArea;
+        childArea?: ContentArea;
         origin?: Point;
         resizable?: boolean;
         boundary?: "input" | "output";
@@ -53,9 +55,20 @@ export type ContractNodeType = Node<
     "contract"
 >;
 
-// 用端口编号区分替换和改名，改名后仍连接原端口。
-function portId(port: Port) {
-    return port.id;
+// 注释换行会改变各个端口的位置，即使整个模块的高度没有变化。
+function portRow(port: Port) {
+    return [
+        port.id,
+        port.comment,
+    ];
+}
+
+// 正文始终按纯文本展示，保留空行和缩进。
+function renderLine(
+    line: string,
+    index: number,
+) {
+    return <span key={index}>{line}</span>;
 }
 
 // 用真实端口接收拖线，由 React Flow 测量端点并随模块一起移动。
@@ -76,8 +89,10 @@ export function ContractNode({
     const portLayout = JSON.stringify([
         minimum.inputWidth,
         minimum.outputWidth,
-        module.inputs.map(portId),
-        module.outputs.map(portId),
+        minimum.headingHeight,
+        minimum.previewHeight,
+        module.inputs.map(portRow),
+        module.outputs.map(portRow),
     ]);
     const previous = useRef(portLayout);
     useLayoutEffect(
@@ -125,6 +140,8 @@ export function ContractNode({
                 .join("\n");
             let name = port.name;
             if (!name) name = text("unnamedPort");
+            let note;
+            if (port.comment.trim()) note = <small>{port.comment.trim()}</small>;
             const style = {
                 width: geometry.port.size,
                 height: geometry.port.size,
@@ -155,7 +172,13 @@ export function ContractNode({
                     className="port-row"
                     key={port.id}
                 >
-                    <span title={title}>{name}</span>
+                    <div
+                        className="port-label"
+                        title={title}
+                    >
+                        <span>{name}</span>
+                        {note}
+                    </div>
                     <Handle
                         id={handleId(
                             port.id,
@@ -214,6 +237,12 @@ export function ContractNode({
                 ↗
             </button>
         );
+    // 没有正文或注释时不渲染对应区域，保留纯标题和端口的紧凑布局。
+    let comment, preview;
+    if (minimum.commentLines) comment = <p>{module.comment.trim()}</p>;
+    if (minimum.preview.length) {
+        preview = <pre className="module-preview">{minimum.preview.map(renderLine)}</pre>;
+    }
     let title = module.name;
     if (!title) title = text("unnamedNode");
     return (
@@ -222,6 +251,15 @@ export function ContractNode({
             style={
                 {
                     "--node-font-size": geometry.node.fontSize + "px",
+                    "--node-title-size": geometry.node.titleFontSize + "px",
+                    "--node-detail-size": geometry.node.detailFontSize + "px",
+                    "--comment-lines": minimum.commentLines,
+                    "--node-heading-height": minimum.headingHeight + "px",
+                    "--node-preview-height": minimum.previewHeight + "px",
+                    "--node-text-padding": geometry.node.textPadding + "px",
+                    "--comment-line-height": geometry.node.commentLineHeight + "px",
+                    "--content-line-height": geometry.node.contentLineHeight + "px",
+                    "--port-row-height": geometry.node.rowHeight + "px",
                     "--input-width": minimum.inputWidth + "px",
                     "--output-width": minimum.outputWidth + "px",
                     "--node-column-offset": minimum.columnOffset + "px",
@@ -234,14 +272,21 @@ export function ContractNode({
             }
         >
             {resizer}
-            <header title={module.comment}>
-                <strong title={title}>{title}</strong>
-                {enter}
-            </header>
+            <div
+                className="module-heading"
+                title={module.comment}
+            >
+                <header>
+                    <strong title={title}>{title}</strong>
+                    {enter}
+                </header>
+                {comment}
+            </div>
             <div className="port-columns">
                 {renderColumn("inputs")}
                 {renderColumn("outputs")}
             </div>
+            {preview}
         </div>
     );
 }

@@ -171,7 +171,7 @@ export function useGraph(
     );
 
     // 文档更新或切层时同步节点内容，沿用库在当前节点上记录的真实尺寸。
-    useLayoutEffect(
+    const syncNodes = useCallback(
         () => {
             setNodes(function sync(current) {
                 return buildNodes(
@@ -196,6 +196,11 @@ export function useGraph(
             onResizeEnd,
             setNodes,
         ],
+    );
+
+    useLayoutEffect(
+        syncNodes,
+        [syncNodes],
     );
 
     // 框选只包含模块，连线单独选择。形状、端点和点击热区使用内置连线。
@@ -239,6 +244,13 @@ export function useGraph(
             return;
         }
         applyChanges(changes);
+        // 用 React Flow 本次测得的高度更新父框和左右端子，不写入用户的尺寸设置。
+        if (scope || view.scopes.size > 1) {
+            const measured = changes.some((item) => {
+                return item.type === "dimensions" && item.resizing === undefined;
+            });
+            if (measured) syncNodes();
+        }
         // 选区与文档只使用文件中的原始编号。
         const selectedChanges: NodeSelectionChange[] = [];
         const positions = new Map<

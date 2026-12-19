@@ -62,7 +62,8 @@ export function projectModules(
     const input: Module = {
         id: ids.input,
         name: labels.input,
-        comment: owner.comment,
+        comment: "",
+        content: "",
         inputs: [],
         outputs: owner.inputs,
         extensions: {},
@@ -72,7 +73,8 @@ export function projectModules(
     const output: Module = {
         id: ids.output,
         name: labels.output,
-        comment: owner.comment,
+        comment: "",
+        content: "",
         inputs: owner.outputs,
         outputs: [],
         extensions: {},

@@ -8,23 +8,32 @@ import type {
 import type { indexModules } from "../hierarchy";
 import { geometry } from "../geometry";
 
-import { nodeGeometry } from "./nodeGeometry";
+import type { ContractNodeType } from "./ContractNode";
+import {
+    nodeGeometry,
+    type ContentArea,
+} from "./nodeGeometry";
 import {
     indexLayout,
     type Position,
     type projectModules,
 } from "./subgraphView";
 
-// 原点用于坐标往返，左上限位防止子节点盖住父框标题和输入接口。
-export interface ContentArea {
-    origin: Position;
-    inset: Position;
-}
-
 // 一个模块占用的空间包含它内部所有已展开的图。
 interface Box extends Dimensions {
     minimum: ReturnType<typeof nodeGeometry>;
-    content?: ContentArea;
+    childArea?: ContentArea;
+}
+
+// 端口换行可能撑高模块。只用实测高度为外层预留空间，不固定模块自身的高度。
+function occupiedHeight(
+    box: Box,
+    node?: ContractNodeType,
+) {
+    return Math.max(
+        box.height,
+        node?.measured?.height ?? 0,
+    );
 }
 
 // 返回直属子模块在所属图中的范围。更深一层的大小已包含在各自的外框中。
@@ -37,6 +46,10 @@ function boundsOf(
     boxes: ReadonlyMap<
         string,
         Box
+    >,
+    previous: ReadonlyMap<
+        string,
+        ContractNodeType
     >,
 ) {
     let left = Infinity;
@@ -60,7 +73,10 @@ function boundsOf(
         );
         bottom = Math.max(
             bottom,
-            point.y + size.height,
+            point.y + occupiedHeight(
+                size,
+                previous.get(child.id),
+            ),
         );
     }
     return {
@@ -82,7 +98,7 @@ function expand(
     const pad = geometry.subgraph.padding + geometry.node.borderWidth;
     const inset = {
         x: pad,
-        y: pad + geometry.node.titleHeight,
+        y: pad + minimum.headingHeight,
     };
     let right = pad;
     if (module.inputs.length) inset.x += minimum.inputWidth;
@@ -110,7 +126,7 @@ function expand(
     }
     return {
         minimum,
-        content: {
+        childArea: {
             origin,
             inset,
         },
@@ -120,7 +136,7 @@ function expand(
         ),
         height: Math.max(
             minimum.height,
-            origin.y + bounds.bottom + pad,
+            origin.y + bounds.bottom + pad + minimum.previewHeight,
         ),
     };
 }
@@ -136,7 +152,7 @@ export function nestedLayout(
     >,
     previous: ReadonlyMap<
         string,
-        ContentArea
+        ContractNodeType
     >,
 ) {
     const positions = indexLayout(layout);
@@ -160,6 +176,7 @@ export function nestedLayout(
                     children,
                     positions,
                     boxes,
+                    previous,
                 );
             }
             boxes.set(
@@ -168,7 +185,7 @@ export function nestedLayout(
                     module,
                     minimum,
                     bounds,
-                    previous.get(module.id),
+                    previous.get(module.id)?.data.childArea,
                 ),
             );
         } else {
@@ -203,6 +220,7 @@ export function nestedLayout(
                 view.children,
                 positions,
                 boxes,
+                previous,
             );
         }
         for (const [
@@ -210,13 +228,17 @@ export function nestedLayout(
             direction,
         ] of view.boundaries) {
             const box = boxes.get(id)!;
+            const height = occupiedHeight(
+                box,
+                previous.get(id),
+            );
             let x = bounds.right + geometry.subgraph.interfaceGap;
             if (direction === "input") x = bounds.left - geometry.subgraph.interfaceGap - box.width;
             positions.set(
                 id,
                 {
                     x,
-                    y: (bounds.top + bounds.bottom - box.height) / 2,
+                    y: (bounds.top + bounds.bottom - height) / 2,
                 },
             );
         }

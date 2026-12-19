@@ -81,6 +81,7 @@ function checkFormat(diagram: Diagram) {
             "id",
             "name",
             "comment",
+            "content",
             "parentId",
         );
         checkFields(

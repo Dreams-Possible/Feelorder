@@ -27,6 +27,7 @@ export function createModule(name: string): Module {
         id: newId(),
         name,
         comment: "",
+        content: "",
         inputs: [],
         outputs: [],
         extensions: {},

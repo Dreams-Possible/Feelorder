@@ -3,6 +3,7 @@
     height: 100%; /* 占满当前标签的可用区域。 */
     display: grid; /* 让工具条与画布分行。 */
     grid-template-rows: auto minmax(0, 1fr); /* 剩余高度全部用于图形，避免节点撑高工作区。 */
+    --design-content-font: "Cascadia Mono", Consolas, monospace; /* 预览和属性编辑器使用相同的等宽字体。 */
     --grid: var(--theme-color-surface-border); /* 用面板分隔色弱化背景网格。 */
     --edge: var(--theme-color-text-muted); /* 普通连线与辅助文字同色。 */
     --accent: var(--theme-color-accent); /* 选中模块使用主题强调色。 */
@@ -27,15 +28,21 @@
     height: auto; /* 保留小地图原始宽高比。 */
 }
 /* 模块边框与端口定位使用同一尺寸。 */
+.design-stage .react-flow__node-contract {
+    display: grid; /* 模块填满手动尺寸，文字较多时由内容决定最小高度。 */
+    grid-template-columns: minmax(0, 1fr); /* 长正文不能撑宽端口列，仍按节点宽度换行。 */
+    min-height: min-content; /* 端口注释换行后，让 React Flow 测量能容纳全部文字的实际高度。 */
+}
 .contract-node {
+    display: flex; /* 标题、端口和正文按内容向下排列。 */
+    flex-direction: column; /* 端口换行时把正文推到下方。 */
     box-sizing: border-box; /* 预计算尺寸已包含边框。 */
     width: 100%; /* 跟随节点水平调整大小。 */
-    height: 100%; /* 跟随节点垂直调整大小。 */
     background: var(--theme-color-surface); /* 区分模块与背景。 */
     color: var(--theme-color-text); /* 明暗主题沿用主文字色。 */
     border: var(--node-border-width, var(--workspace-card-border)) solid color-mix(in srgb, var(--edge) 70%, var(--theme-color-surface)); /* 边框宽度与 geometry.node.borderWidth 对齐。 */
     border-radius: var(--workspace-small-radius); /* 小圆角区分节点与外层面板。 */
-    font-size: var(--node-font-size); /* 使用 geometry.node.fontSize 统一标题和端口字号。 */
+    font-size: var(--node-font-size); /* 端口名使用 geometry.node.fontSize，标题和注释各自区分层级。 */
 }
 .contract-node.is-selected {
     border-color: var(--accent); /* 选中时沿用模块自身的圆角和边框宽度。 */
@@ -46,22 +53,39 @@
 .contract-node.interface-node {
     border-style: dashed; /* 标明来自上级封装模块的虚拟接口。 */
 }
+.contract-node .module-heading {
+    flex-shrink: 0; /* 端口注释增加时保留标题和模块说明的高度。 */
+    box-sizing: border-box; /* 标题和注释共用一块区域，计入内嵌模块的纵向偏移。 */
+    height: var(--node-heading-height); /* nodeGeometry 根据注释行数预留高度。 */
+    padding-inline: calc(var(--node-inset) - var(--node-border-width)); /* 与输入端口及正文的左沿对齐。 */
+    box-shadow: inset 0 calc(-1 * var(--node-border-width)) var(--theme-color-surface-border); /* 分隔标题和端口，不额外挤占行高。 */
+}
+.contract-node.no-ports .module-heading {
+    box-shadow: none; /* 没有端口时省略分隔线。 */
+}
 .contract-node header {
-    box-sizing: border-box; /* 标题高度已包含分隔线。 */
-    height: var(--node-title-height); /* 与 node.titleHeight 一致，首行端口从标题下方开始。 */
+    height: var(--node-title-height); /* 与 node.titleHeight 一致，注释从标题下方开始。 */
     display: flex; /* 并排放置模块名称与子图入口。 */
     align-items: center; /* 标题在固定高度中居中。 */
     justify-content: space-between; /* 子图入口保持在标题末尾。 */
-    padding-inline: calc(var(--node-inset) - var(--node-border-width)); /* 与边框外侧起算的端口文字对齐。 */
-    border-bottom: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 分开模块名称和端口。 */
+    font-size: var(--node-title-size); /* 标题比端口文字大一级，优先识别模块名称。 */
 }
-.contract-node.no-ports header {
-    border: 0; /* 没有端口时不留空行或分隔线。 */
+.contract-node .module-heading p {
+    margin: 0; /* 注释紧跟标题，保留统一的左侧起点。 */
+    color: var(--theme-color-text-muted); /* 次要说明沿用当前主题的辅助文字色。 */
+    font-size: var(--node-detail-size); /* 注释比端口名小一级。 */
+    line-height: var(--comment-line-height); /* 与 nodeGeometry 分配的注释行高一致。 */
+    display: -webkit-box; /* WebView2 支持多行省略。 */
+    -webkit-box-orient: vertical; /* 按阅读顺序从上到下排列。 */
+    -webkit-line-clamp: var(--comment-lines); /* 遵循标题区预留的一或两行，悬停可查看完整说明。 */
+    white-space: pre-line; /* 保留注释中的主动换行。 */
+    overflow-wrap: anywhere; /* 没有空格的长标识符也可以换行。 */
+    overflow: hidden; /* 避免说明遮住第一行端口。 */
 }
 .contract-node strong {
-    font-weight: 600; /* 同字号下用字重区分标题。 */
+    font-weight: 600; /* 用半粗体突出模块名。 */
 }
-.contract-node strong, .contract-node .port-row span {
+.contract-node strong, .contract-node .port-label span {
     display: block; /* 端口名按所在列计算可用宽度。 */
     white-space: nowrap; /* 避免换行改变端口垂直位置。 */
     overflow: hidden; /* 限制长名称进入相邻列。 */
@@ -74,7 +98,7 @@
     display: flex; /* 输入靠左，输出靠右。 */
     gap: var(--node-column-gap); /* 两列文字留出 geometry.node.columnGap。 */
     box-sizing: border-box; /* 上下留白包含在端口区高度内。 */
-    height: calc(100% - var(--node-title-height)); /* 标题下方的剩余空间留给端口。 */
+    flex: 1 0 auto; /* 先容纳两列端口的实际行数，再占用模块剩余高度。 */
     padding-block: var(--port-padding); /* 外侧行按 geometry.node.portPadding 留白。 */
 }
 .contract-node .inputs, .contract-node .outputs {
@@ -88,9 +112,45 @@
 }
 .contract-node .port-row {
     position: relative; /* 原生 Handle 相对该行的外沿和中线定位。 */
-    flex: 1; /* 拉伸时端口随行高均匀移动。 */
+    flex: 1 0 auto; /* 每个端口按自身文字排版，拉伸时均分额外高度。 */
+    padding-block: calc((var(--port-row-height) - var(--comment-line-height)) / 2); /* 无注释时保持原来的单行端口高度。 */
     display: flex; /* 端口文字与圆点垂直对齐。 */
     align-items: center; /* 对齐 React Flow 的默认 50% 高度。 */
+}
+.contract-node.no-ports .port-columns {
+    padding: 0; /* 没有端口时不在正文上方插入空行。 */
+}
+.contract-node .port-label {
+    min-width: 0; /* 文字按所在列的可用宽度换行，不挤占另一列。 */
+    line-height: var(--comment-line-height); /* 名称和各行注释使用相同行距。 */
+}
+.contract-node .outputs .port-label {
+    text-align: right; /* 输出名和说明都对齐右侧端口。 */
+}
+.contract-node .port-label small {
+    display: block; /* 注释从名称下方开始。 */
+    white-space: pre-line; /* 保留手动换行，长句按列宽自动折行。 */
+    overflow-wrap: anywhere; /* 长英文标识符也不越过列边界。 */
+    color: var(--theme-color-text-muted); /* 降低注释的视觉权重，保留端口名的对比度。 */
+    font-size: var(--node-detail-size); /* 两类注释共用字号。 */
+}
+.contract-node .module-preview {
+    flex-shrink: 0; /* 正文预览始终位于所有端口下方。 */
+    box-sizing: border-box; /* 内边距计入正文区高度。 */
+    height: var(--node-preview-height); /* 只为实际预览的各行分配空间。 */
+    margin: 0; /* 不引入浏览器对预格式化段落的默认留白。 */
+    padding: var(--node-text-padding) calc(var(--node-inset) - var(--node-border-width)); /* 正文与标题同列。 */
+    background: color-mix(in srgb, var(--theme-color-accent) 5%, var(--theme-color-background)); /* 轻微主题色区分正文和端口。 */
+    border-radius: 0 0 var(--workspace-small-radius) var(--workspace-small-radius); /* 贴合模块底部圆角。 */
+    font: var(--node-detail-size) / var(--content-line-height) var(--design-content-font); /* 等宽正文保留文本的列对齐。 */
+    tab-size: 4; /* 与属性编辑器的缩进宽度统一。 */
+    overflow: hidden; /* 预览不占用画布的滚轮交互。 */
+}
+.contract-node .module-preview span {
+    display: block; /* 每个原始文本行独立显示。 */
+    height: var(--content-line-height); /* 空行也保留原有间隔。 */
+    overflow: hidden; /* 单行过长时在当前宽度截断。 */
+    text-overflow: ellipsis; /* 提示属性窗口中还有后续内容。 */
 }
 .contract-node .inputs .port-row {
     padding-left: calc(var(--node-inset) - var(--node-border-width)); /* 与标题起点一致。 */
@@ -117,7 +177,7 @@
 .contract-node.subgraph-node {
     background: var(--theme-color-background); /* 让子图内部与普通模块区分开。 */
 }
-.contract-node.subgraph-node header {
+.contract-node.subgraph-node .module-heading {
     background: var(--theme-color-surface); /* 标题栏标出可拖动的整组范围。 */
     border-radius: inherit; /* 顶部贴合外框。 */
 }
