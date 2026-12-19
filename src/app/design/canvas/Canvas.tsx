@@ -125,6 +125,7 @@ export function Canvas(props: CanvasProps) {
             nodes={graph.nodes}
             edges={graph.edges}
             nodeTypes={nodeTypes}
+            elevateEdgesOnSelect={true}
             onNodesChange={graph.handleNodesChange}
             onNodeClick={events.onNodeClick}
             onNodeDoubleClick={events.onNodeDoubleClick}

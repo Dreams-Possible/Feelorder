@@ -1,4 +1,4 @@
-// 把一层的业务对象转换成 React Flow 节点与默认连线，不写入文档。
+// 将当前图和全部后代转换为 React Flow 父子节点及默认连线，不写入文档。
 import type {
     Dimensions,
     Edge,
@@ -9,14 +9,17 @@ import type {
     Diagram,
     Module,
 } from "../../share/document";
+import type { indexModules } from "../hierarchy";
 
 import type { ContractNodeType } from "./ContractNode";
-import { nodeGeometry } from "./nodeGeometry";
 import {
-    indexLayout,
+    nestedLayout,
+    type ContentArea,
+} from "./nestedLayout";
+import {
+    handleId,
     portsMatch,
     projectConnections,
-    projectPositions,
     type BoundaryIds,
     type projectModules,
 } from "./subgraphView";
@@ -25,6 +28,7 @@ import {
 export function buildNodes(
     current: ContractNodeType[],
     view: ReturnType<typeof projectModules>,
+    index: ReturnType<typeof indexModules>,
     diagram: Diagram,
     sizes: ReadonlyMap<
         string,
@@ -43,48 +47,70 @@ export function buildNodes(
             type,
         ];
     }));
-    const dimensions = new Map(view.modules.map((module) => {
-        const minimum = nodeGeometry(module);
-        const size = sizes.get(module.id);
-        return [
-            module.id,
-            {
-                minimum,
-                width: Math.max(
-                    minimum.width,
-                    size?.width ?? 0,
-                ),
-                height: Math.max(
-                    minimum.height,
-                    size?.height ?? 0,
-                ),
-            },
-        ];
-    }));
-    const positions = projectPositions(
-        view,
-        indexLayout(diagram.layout),
-        dimensions,
-    );
-    const existing = new Map(current.map((node) => {
-        return [
+    const existing = new Map<
+        string,
+        ContractNodeType
+    >();
+    const areas = new Map<
+        string,
+        ContentArea
+    >();
+    for (const node of current) {
+        existing.set(
             node.data.module.id,
             node,
-        ];
-    }));
-    return view.modules.map((module) => {
+        );
+        if (node.data.content) areas.set(
+            node.data.module.id,
+            node.data.content,
+        );
+    }
+    const {
+        positions,
+        boxes,
+    } = nestedLayout(
+        view,
+        index,
+        diagram.layout,
+        sizes,
+        areas,
+    );
+    return view.modules.map((module): ContractNodeType => {
         const id = module.id;
-        const size = dimensions.get(id)!;
+        const size = boxes.get(id)!;
         const boundary = view.boundaries.get(id);
         const previous = existing.get(id);
         const active = selected.includes(id);
+        // 当前独立视图的根没有父框。内嵌节点只需加上直属父框的内容留白。
+        const parent = boxes.get(module.parentId)?.content;
         let position = positions.get(id)!;
+        let extent: ContractNodeType["extent"];
+        let parentId: string | undefined;
+        if (parent) {
+            parentId = encodeURIComponent(module.parentId);
+            position = {
+                x: position.x + parent.origin.x,
+                y: position.y + parent.origin.y,
+            };
+            extent = [
+                [
+                    parent.inset.x,
+                    parent.inset.y,
+                ],
+                [
+                    Infinity,
+                    Infinity,
+                ],
+            ];
+        }
         if (previous?.dragging || previous?.resizing) position = previous.position;
         return {
             ...previous,
             // React Flow 用编号查找 DOM 元素，外部文件的引号等字符只在这里编码。
             id: encodeURIComponent(id),
             position,
+            parentId,
+            extent,
             type: "contract",
             width: size.width,
             height: size.height,
@@ -97,7 +123,9 @@ export function buildNodes(
                 types,
                 minimum: size.minimum,
                 boundary,
-                resizable: active && selected.length === 1 && !boundary,
+                content: size.content,
+                origin: parent?.origin,
+                resizable: active && selected.length === 1 && !boundary && !module.subgraph,
                 onEnter,
                 onResizeEnd,
             },
@@ -109,6 +137,7 @@ export function buildNodes(
 export function buildEdges(
     diagram: Diagram,
     scope: string,
+    scopes: ReadonlySet<string>,
     ids: BoundaryIds,
     modules: ReadonlyMap<
         string,
@@ -121,16 +150,24 @@ export function buildEdges(
 ): Edge[] {
     const links = projectConnections(
         diagram.connections,
+        scopes,
         scope,
         ids,
     );
     return links.map((link) => {
+        // 连接所属图的封装模块使用朝内手柄，其他端点使用普通手柄。
         const edge: Edge = {
             id: link.id,
             source: encodeURIComponent(link.from.moduleId),
-            sourceHandle: encodeURIComponent(link.from.portId),
+            sourceHandle: handleId(
+                link.from.portId,
+                link.from.moduleId === link.scopeId,
+            ),
             target: encodeURIComponent(link.to.moduleId),
-            targetHandle: encodeURIComponent(link.to.portId),
+            targetHandle: handleId(
+                link.to.portId,
+                link.to.moduleId === link.scopeId,
+            ),
             selected: selectedEdge === link.id,
             selectable: false,
             ariaRole: "button",
@@ -153,8 +190,13 @@ export function buildEdges(
                 },
             },
         };
+        // 子图的直通连接两端都在同一外框内，连线须显示在该框背景上方。
+        if (link.from.moduleId === link.scopeId && link.to.moduleId === link.scopeId) {
+            edge.zIndex = 1;
+        }
         if (!portsMatch(
             modules,
+            link.scopeId,
             link.from,
             link.to,
         )) {

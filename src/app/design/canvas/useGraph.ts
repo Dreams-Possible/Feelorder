@@ -5,8 +5,10 @@ import {
     useMemo,
     useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
     useNodesState,
+    useReactFlow,
     type Connection,
     type Dimensions,
     type Edge,
@@ -18,7 +20,6 @@ import {
 import type {
     Diagram,
     Layout,
-    Endpoint,
 } from "../../share/document";
 import {
     addConnection,
@@ -37,8 +38,25 @@ import {
     documentEndpoint,
     portsMatch,
     projectModules,
+    resolveHandle,
 } from "./subgraphView";
 import type { useSelection } from "./useSelection";
+
+// React Flow 返回相对父框的坐标。保存前去掉标题、接口和负坐标所需的显示偏移。
+function documentPosition(
+    position: Layout["position"],
+    node?: ContractNodeType,
+): Layout["position"] {
+    const origin = node?.data.origin;
+    if (origin) return {
+        x: position.x - origin.x,
+        y: position.y - origin.y,
+    };
+    return {
+        x: position.x,
+        y: position.y,
+    };
+}
 
 // 只把用户指定的宽高保留到本次编辑结束。
 type Sizes = Map<
@@ -56,6 +74,7 @@ export function useGraph(
     onSelectEdge: (id: string) => void,
 ) {
     const text = useDesignText();
+    const { getNode } = useReactFlow<ContractNodeType>();
     const input = text("input");
     const output = text("output");
     const warning = text("mismatch");
@@ -141,14 +160,14 @@ export function useGraph(
             >();
             positions.set(
                 id,
-                {
-                    x: size.x,
-                    y: size.y,
-                },
+                documentPosition(
+                    size,
+                    getNode(encodeURIComponent(id)),
+                ),
             );
             moveModules(positions);
         },
-        [],
+        [getNode],
     );
 
     // 文档更新或切层时同步节点内容，沿用库在当前节点上记录的真实尺寸。
@@ -158,6 +177,7 @@ export function useGraph(
                 return buildNodes(
                     current,
                     view,
+                    index,
                     diagram,
                     sizes,
                     selected,
@@ -168,6 +188,7 @@ export function useGraph(
         },
         [
             view,
+            index,
             diagram,
             sizes,
             selected,
@@ -183,6 +204,7 @@ export function useGraph(
             setEdges(buildEdges(
                 diagram,
                 scope,
+                view.scopes,
                 ids,
                 modules,
                 selectedEdge,
@@ -194,6 +216,7 @@ export function useGraph(
         [
             diagram,
             scope,
+            view.scopes,
             ids,
             modules,
             selectedEdge,
@@ -205,6 +228,16 @@ export function useGraph(
 
     // 原样应用节点变化。鼠标释放与方向键移动都会给出明确结束的坐标。
     function handleNodesChange(changes: NodeChange<ContractNodeType>[]) {
+        // 拉伸时在本次鼠标事件内完成尺寸更新，避免在浏览器测量上一帧时再次改动宽高。
+        const resizing = changes.some((item) => {
+            return item.type === "dimensions" && item.resizing;
+        });
+        if (resizing) {
+            flushSync(() => {
+                applyChanges(changes);
+            });
+            return;
+        }
         applyChanges(changes);
         // 选区与文档只使用文件中的原始编号。
         const selectedChanges: NodeSelectionChange[] = [];
@@ -221,7 +254,10 @@ export function useGraph(
             } else if (item.type === "position" && item.dragging === false && item.position) {
                 positions.set(
                     decodeURIComponent(item.id),
-                    item.position,
+                    documentPosition(
+                        item.position,
+                        getNode(item.id),
+                    ),
                 );
             }
         }
@@ -232,21 +268,29 @@ export function useGraph(
     // 拖线预览和实际接线都按同一对端口验证类型。
     function endpoints(link: Connection | Edge) {
         if (!link.sourceHandle || !link.targetHandle) return;
-        const from: Endpoint = {
-            moduleId: decodeURIComponent(link.source),
-            portId: decodeURIComponent(link.sourceHandle),
-        };
-        const to: Endpoint = {
-            moduleId: decodeURIComponent(link.target),
-            portId: decodeURIComponent(link.targetHandle),
-        };
-        if (portsMatch(
+        const source = modules.get(decodeURIComponent(link.source));
+        const target = modules.get(decodeURIComponent(link.target));
+        if (!source || !target) return;
+        const from = resolveHandle(
+            source,
+            link.sourceHandle,
+        );
+        const to = resolveHandle(
+            target,
+            link.targetHandle,
+        );
+        // 同屏展示不改变作用域，不能跳过封装接口直接接到其他层。
+        if (from.scope !== to.scope) return;
+        if (!portsMatch(
             modules,
-            from,
-            to,
-        )) return {
-            from,
-            to,
+            from.scope,
+            from.endpoint,
+            to.endpoint,
+        )) return;
+        return {
+            scope: from.scope,
+            from: from.endpoint,
+            to: to.endpoint,
         };
     }
 
@@ -260,7 +304,7 @@ export function useGraph(
         const pair = endpoints(link);
         if (!pair) return;
         addConnection(
-            scope,
+            pair.scope,
             documentEndpoint(
                 pair.from,
                 scope,

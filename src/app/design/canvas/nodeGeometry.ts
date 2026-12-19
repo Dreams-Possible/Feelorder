@@ -44,5 +44,8 @@ export function nodeGeometry(module: Module) {
         width,
         height,
         columnOffset: (inputs - outputs) / 2,
+        // 展开的封装模块在两侧各留一列，供内外端口共用名称。
+        inputWidth: inputs + 2 * node.inset,
+        outputWidth: outputs + 2 * node.inset,
     };
 }

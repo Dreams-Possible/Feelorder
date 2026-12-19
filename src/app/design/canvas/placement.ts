@@ -42,7 +42,9 @@ export function findPlacement(
     );
     const gap = geometry.canvas.gridGap / 2;
     const occupied: Rect[] = [];
+    // 内部模块使用父框内的坐标，父框已经占用了这片区域。
     for (const node of flow.getNodes()) {
+        if (node.parentId) continue;
         occupied.push({
             ...node.position,
             width: node.measured?.width ?? node.width ?? 0,
