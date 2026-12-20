@@ -201,7 +201,7 @@ export function ModuleForm(props: {
             comment: e.target.value,
         });
     }
-    // 保存完整正文和缩进，不受画布预览行数限制。
+    // 保存用户输入的原文和缩进，画布上的自动折行不写入文档。
     function handleContent(e: ChangeEvent<HTMLTextAreaElement>) {
         replaceModule({
             ...module,

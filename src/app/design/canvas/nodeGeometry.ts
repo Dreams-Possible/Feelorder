@@ -1,4 +1,4 @@
-// 模块的最小尺寸包含标题、注释、端口和正文预览，空项不留位置。
+// 模块的最小尺寸包含标题、注释、端口和完整正文，空项不留位置。
 import type {
     Module,
     Port,
@@ -9,13 +9,14 @@ import type { Position } from "./subgraphView";
 
 // 原点用于坐标往返，左上限位防止子节点盖住父框标题和输入接口。
 export interface ContentArea {
+    height: number;
     origin: Position;
     inset: Position;
 }
 
 const node = geometry.node;
 
-// 按中英文字宽估算占用空间，超长预览在画布内截断。
+// 按中英文字宽估算初始宽度，实际折行由浏览器排版。
 function textWidth(
     text: string,
     limit = Infinity,
@@ -57,18 +58,28 @@ function portColumn(ports: Port[]) {
     };
 }
 
-// 保留每行的缩进，省略号只属于预览，不写入模块正文。
-function previewLines(content: string) {
-    if (!content.trim()) return [];
-    const lines = content.trimEnd().split(
-        /\r\n?|\n/,
-        node.contentLines + 1,
-    );
-    if (lines.length > node.contentLines) {
-        lines.pop();
-        lines[node.contentLines - 1] += " …";
+// 按原始行数给文字预留高度。长行折行后的额外高度由 React Flow 测量。
+function textBlock(text: string) {
+    if (!text.trim()) return {
+        width: 0,
+        lines: 0,
+    };
+    const lines = text.split(/\r\n?|\n/);
+    let width = 0;
+    for (const line of lines) {
+        width = Math.max(
+            width,
+            textWidth(
+                line,
+                node.contentWidth,
+            ),
+        );
+        if (width === node.contentWidth) break;
     }
-    return lines;
+    return {
+        width,
+        lines: lines.length,
+    };
 }
 
 // 父框和普通节点共用标题区及正文区的尺寸，内部模块只占用两者之间的空间。
@@ -80,56 +91,33 @@ export function nodeGeometry(module: Module) {
     let columns = inputs.width + outputs.width;
     if (module.inputs.length && module.outputs.length) columns += node.columnGap;
 
-    const comment = module.comment.trim();
-    const commentWidth = textWidth(
-        comment,
-        node.previewWidth + 1,
-    );
-    const preview = previewLines(module.content);
-    let width = Math.max(
+    const comment = textBlock(module.comment.trim());
+    const content = textBlock(module.content);
+    const width = Math.max(
         node.minWidth,
         Math.max(
             title,
             columns,
-            Math.min(
-                commentWidth,
-                node.previewWidth,
-            ),
+            comment.width,
+            content.width,
         ) + node.inset * 2,
     );
-    for (const line of preview) {
-        width = Math.max(
-            width,
-            textWidth(
-                line,
-                node.previewWidth,
-            ) + node.inset * 2,
-        );
-    }
 
-    // 长注释在名称下方最多显示两行，完整说明仍可在属性中编辑。
-    let commentLines = 0;
     let headingHeight = node.titleHeight;
-    if (comment) {
-        commentLines = 1;
-        if (commentWidth > node.previewWidth || /[\r\n]/.test(comment)) commentLines = 2;
-        headingHeight += commentLines * node.commentLineHeight + node.textPadding;
-    }
-    let previewHeight = 0;
-    if (preview.length) previewHeight = preview.length * node.contentLineHeight + 2 * node.textPadding;
+    if (comment.lines) headingHeight += comment.lines * node.commentLineHeight + node.textPadding;
+    let contentHeight = 0;
+    if (content.lines) contentHeight = content.lines * node.contentLineHeight + 2 * node.textPadding;
     const portsHeight = Math.max(
         inputs.height,
         outputs.height,
     );
-    let height = headingHeight + previewHeight + 2 * node.borderWidth;
+    let height = headingHeight + contentHeight + 2 * node.borderWidth;
     if (portsHeight) height += 2 * node.portPadding + portsHeight;
     return {
         width,
         height,
-        commentLines,
         headingHeight,
-        previewHeight,
-        preview,
+        contentHeight,
         columnOffset: (inputs.width - outputs.width) / 2,
         inputWidth: inputs.width + 2 * node.inset,
         outputWidth: outputs.width + 2 * node.inset,

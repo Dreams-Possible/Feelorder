@@ -1,4 +1,4 @@
-// 在模块名称下显示用途，端口旁显示各自的注释，底部预览模块正文。
+// 在模块名称下显示用途，端口旁显示各自的注释，底部展示完整正文。
 import {
     useLayoutEffect,
     useRef,
@@ -63,14 +63,6 @@ function portRow(port: Port) {
     ];
 }
 
-// 正文始终按纯文本展示，保留空行和缩进。
-function renderLine(
-    line: string,
-    index: number,
-) {
-    return <span key={index}>{line}</span>;
-}
-
 // 用真实端口接收拖线，由 React Flow 测量端点并随模块一起移动。
 export function ContractNode({
     id,
@@ -90,7 +82,7 @@ export function ContractNode({
         minimum.inputWidth,
         minimum.outputWidth,
         minimum.headingHeight,
-        minimum.previewHeight,
+        minimum.contentHeight,
         module.inputs.map(portRow),
         module.outputs.map(portRow),
     ]);
@@ -237,12 +229,10 @@ export function ContractNode({
                 ↗
             </button>
         );
-    // 没有正文或注释时不渲染对应区域，保留纯标题和端口的紧凑布局。
-    let comment, preview;
-    if (minimum.commentLines) comment = <p>{module.comment.trim()}</p>;
-    if (minimum.preview.length) {
-        preview = <pre className="module-preview">{minimum.preview.map(renderLine)}</pre>;
-    }
+    // 注释和正文始终随模块展示，空白字段不占用空间。
+    let comment, content;
+    if (module.comment.trim()) comment = <p>{module.comment.trim()}</p>;
+    if (minimum.contentHeight) content = <pre className="module-content">{module.content}</pre>;
     let title = module.name;
     if (!title) title = text("unnamedNode");
     return (
@@ -254,9 +244,8 @@ export function ContractNode({
                     "--node-title-size": geometry.node.titleFontSize + "px",
                     "--overview-title-size": geometry.node.overviewTitleSize + "px",
                     "--node-detail-size": geometry.node.detailFontSize + "px",
-                    "--comment-lines": minimum.commentLines,
+                    "--child-height": (data.childArea?.height ?? 0) + "px",
                     "--node-heading-height": minimum.headingHeight + "px",
-                    "--node-preview-height": minimum.previewHeight + "px",
                     "--node-text-padding": geometry.node.textPadding + "px",
                     "--comment-line-height": geometry.node.commentLineHeight + "px",
                     "--content-line-height": geometry.node.contentLineHeight + "px",
@@ -287,7 +276,7 @@ export function ContractNode({
                 {renderColumn("inputs")}
                 {renderColumn("outputs")}
             </div>
-            {preview}
+            {content}
         </div>
     );
 }

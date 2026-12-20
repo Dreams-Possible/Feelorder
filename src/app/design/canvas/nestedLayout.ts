@@ -124,9 +124,12 @@ function expand(
             inset.y + previous.origin.y - previous.inset.y,
         );
     }
+    // 正文从子模块区域下方开始，换行时只向下撑开外框。
+    const childHeight = origin.y - inset.y + bounds.bottom + 2 * geometry.subgraph.padding;
     return {
         minimum,
         childArea: {
+            height: childHeight,
             origin,
             inset,
         },
@@ -136,7 +139,7 @@ function expand(
         ),
         height: Math.max(
             minimum.height,
-            origin.y + bounds.bottom + pad + minimum.previewHeight,
+            minimum.headingHeight + childHeight + minimum.contentHeight + 2 * geometry.node.borderWidth,
         ),
     };
 }

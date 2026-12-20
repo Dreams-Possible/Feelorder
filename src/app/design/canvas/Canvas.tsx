@@ -1,5 +1,8 @@
 // 画布使用 React Flow 的节点、连线、缩放、平移和框选，向编辑页面报告用户意图。
-import type { RefObject } from "react";
+import type {
+    CSSProperties,
+    RefObject,
+} from "react";
 import {
     Background,
     Controls,
@@ -21,6 +24,7 @@ import {
     type ContractNodeType,
 } from "./ContractNode";
 import { useGraph } from "./useGraph";
+import { useOverview } from "./useOverview";
 import type { useSelection } from "./useSelection";
 import {
     fitOptions,
@@ -34,12 +38,12 @@ const multiKeys = [
     "Meta",
 ];
 
-// 画布只订阅显示等级，平移和同一等级内的缩放不改变节点内容。
+// 根据画布倍率决定显示正文、名称还是概览。
 function displayLevel(state: ReactFlowState) {
     const zoom = state.transform[2];
-    if (geometry.node.detailFontSize * zoom >= geometry.canvas.minDetailSize) return "full";
-    if (geometry.node.overviewTitleSize * zoom >= geometry.canvas.minTitleSize) return "title";
-    return "outline";
+    if (zoom >= geometry.canvas.fullZoom) return "full";
+    if (zoom >= geometry.canvas.titleZoom) return "title";
+    return "overview";
 }
 
 // 页面决定打开哪一层、查看哪个对象，画布负责完成具体交互。
@@ -73,6 +77,23 @@ export function Canvas(props: CanvasProps) {
         props.onEnter,
         props.onSelectEdge,
     );
+    const {
+        nodes,
+        edges,
+        zoom,
+    } = useOverview(
+        graph.nodes,
+        graph.edges,
+        level === "overview",
+    );
+    // 名称抵消画布缩放，保持可读。只改变文字，父框和内部布局沿用原尺寸。
+    let style: CSSProperties | undefined;
+    if (zoom) {
+        style = {
+            "--summary-size": geometry.canvas.summaryFontSize / zoom + "px",
+            "--summary-border": geometry.node.borderWidth / zoom + "px",
+        } as CSSProperties;
+    }
     useViewportNavigation(
         graph.nodes,
         props.scope,
@@ -131,11 +152,24 @@ export function Canvas(props: CanvasProps) {
         },
     };
 
+    // 概览已展示整体结构，留出右下角给模块名称。
+    let miniMap;
+    if (level !== "overview") {
+        miniMap = (
+            <MiniMap
+                nodeColor="var(--theme-color-text-muted)"
+                maskColor="var(--mini-mask)"
+                pannable={true}
+                zoomable={true}
+            />
+        );
+    }
     return (
         <ReactFlow<ContractNodeType>
             data-detail={level}
-            nodes={graph.nodes}
-            edges={graph.edges}
+            style={style}
+            nodes={nodes}
+            edges={edges}
             nodeTypes={nodeTypes}
             onlyRenderVisibleElements={true}
             elevateEdgesOnSelect={true}
@@ -168,12 +202,7 @@ export function Canvas(props: CanvasProps) {
                 showInteractive={false}
                 fitViewOptions={fitOptions}
             />
-            <MiniMap
-                nodeColor="var(--theme-color-text-muted)"
-                maskColor="var(--mini-mask)"
-                pannable={true}
-                zoomable={true}
-            />
+            {miniMap}
         </ReactFlow>
     );
 }
