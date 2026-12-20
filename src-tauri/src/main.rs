@@ -5,5 +5,5 @@
 
 // 启动 Tauri 应用。
 fn main() {
-    tauri_application_framework_lib::run()
+    feelorder_lib::run()
 }

@@ -951,6 +951,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "feelorder"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+]
+
+[[package]]
 name = "field-offset"
 version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3419,19 +3432,6 @@ dependencies = [
  "webview2-com",
  "window-vibrancy",
  "windows",
-]
-
-[[package]]
-name = "tauri-application-framework"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.4.4",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
 ]
 
 [[package]]
