@@ -2,6 +2,7 @@
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -122,6 +123,52 @@ function Page(props: {
             followSelection,
         ],
     );
+
+    // 撤销或恢复后，在画布显示前修正已失效的层级、定位请求和选区。
+    const previousIndex = useRef(index);
+    useLayoutEffect(
+        function reconcileView() {
+            // 被移除的子图只能沿原文档的父链向上查找，直到仍存在的父层或根图。
+            let nextScope = scope;
+            while (nextScope && !index.byId.get(nextScope)?.subgraph) {
+                nextScope = previousIndex.current.byId.get(nextScope)?.parentId ?? "";
+            }
+            if (nextScope !== scope) {
+                enter(nextScope);
+                return;
+            }
+            previousIndex.current = index;
+
+            // 当前层仍在时保留视口和仍有效的选择，避免删除键作用于已消失的对象。
+            if (focusId && index.byId.get(focusId)?.parentId !== scope) {
+                setFocusId(undefined);
+            }
+            if (edge !== null) {
+                // 删除端口或模块时，所选连线也可能随之消失。
+                const exists = diagram.connections.some(function isSelected(link) {
+                    return link.id === edge;
+                });
+                if (!exists) selectModules([]);
+            } else if (selected.length) {
+                // 多选时仅剔除本次编辑移除的模块。
+                const remaining = selected.filter(function stillExists(id) {
+                    return index.byId.has(id);
+                });
+                if (remaining.length !== selected.length) selectModules(remaining);
+            }
+        },
+        [
+            index,
+            scope,
+            enter,
+            focusId,
+            edge,
+            diagram.connections,
+            selected,
+            selectModules,
+        ],
+    );
+
     // 右键、键盘和单击都只改变选区，保留属性窗口的开关状态。
     const handleSelectEdge = useCallback(
         (id: string) => {

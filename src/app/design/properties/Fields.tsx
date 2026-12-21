@@ -76,7 +76,10 @@ export function Extensions(props: {
             setInvalid(true);
             return;
         }
-        if (dirty) props.onApply(next);
+        // JSON 仅调整缩进或空白时，保留原扩展对象与恢复记录。
+        if (JSON.stringify(next) !== JSON.stringify(props.value)) {
+            props.onApply(next);
+        }
         setApplied(true);
         finish();
     }

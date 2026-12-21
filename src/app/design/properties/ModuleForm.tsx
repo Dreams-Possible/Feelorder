@@ -93,6 +93,7 @@ function PortForm(props: PortsProps & { port: Port }) {
                 ...port,
                 ...fields,
             },
+            fields.name ?? fields.comment,
         );
     }
     function handleName(e: ChangeEvent<HTMLInputElement>) {
@@ -189,24 +190,39 @@ export function ModuleForm(props: {
         module,
         types,
     } = props;
-    function handleName(e: ChangeEvent<HTMLInputElement>) {
-        replaceModule({
-            ...module,
-            name: e.target.value,
-        });
+    // 三个文本框都实时预览，历史只记录离开对应字段时的结果。
+    function changeText(
+        field: "name" | "comment" | "content",
+        value: string,
+    ) {
+        replaceModule(
+            {
+                ...module,
+                [field]: value,
+            },
+            value,
+        );
     }
+    // 同步模块名称。
+    function handleName(e: ChangeEvent<HTMLInputElement>) {
+        changeText(
+            "name",
+            e.target.value,
+        );
+    }
+    // 同步模块注释。
     function handleComment(e: ChangeEvent<HTMLTextAreaElement>) {
-        replaceModule({
-            ...module,
-            comment: e.target.value,
-        });
+        changeText(
+            "comment",
+            e.target.value,
+        );
     }
     // 保存用户输入的原文和缩进，画布上的自动折行不写入文档。
     function handleContent(e: ChangeEvent<HTMLTextAreaElement>) {
-        replaceModule({
-            ...module,
-            content: e.target.value,
-        });
+        changeText(
+            "content",
+            e.target.value,
+        );
     }
     function handleApply(extensions: Module["extensions"]) {
         replaceModule({

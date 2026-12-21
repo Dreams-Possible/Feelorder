@@ -19,6 +19,28 @@ import {
     unwrapModule,
 } from "./subgraphs";
 
+// 属性未变化或目标已删除时沿用原数组，避免无效操作占用历史或清空恢复记录。
+function replaceItem<T extends { id: string }>(
+    items: T[],
+    next: T,
+): T[] {
+    const index = items.findIndex(function matches(item) {
+        return item.id === next.id;
+    });
+    if (index < 0) return items;
+
+    // 编辑对象采用不可变更新，未改动的端口列表和扩展对象沿用原引用。
+    const previous = items[index];
+    for (const key in next) {
+        if (next[key] !== previous[key]) {
+            const result = items.slice();
+            result[index] = next;
+            return result;
+        }
+    }
+    return items;
+}
+
 // 把已确定位置的模块加入当前层，同时登记布局。
 export function insertModule(
     parentId: string,
@@ -57,11 +79,13 @@ export function deleteModules(ids: string[]) {
             doc,
             ids,
         );
+        const modules = doc.modules.filter(function keepModule(item) {
+            return !removed.has(item.id);
+        });
+        if (modules.length === doc.modules.length) return doc;
         return {
             ...doc,
-            modules: doc.modules.filter((m) => {
-                return !removed.has(m.id);
-            }),
+            modules,
             layout: doc.layout.filter((l) => {
                 return !removed.has(l.moduleId);
             }),
@@ -76,17 +100,27 @@ export function deleteModules(ids: string[]) {
     });
 }
 
-// 更新指定模块，不改变它在同一层的顺序。
-export function replaceModule(module: Module) {
-    DiagramData.update(function replace(doc) {
+// 更新指定模块，不改变它在同一层的顺序。仅文本框输入时传入当前文字，供失焦时合并历史。
+export function replaceModule(
+    module: Module,
+    textValue?: string,
+) {
+    // 仅替换被编辑的模块，保留其余模块的快照引用。
+    function replace(doc: Diagram) {
+        const modules = replaceItem(
+            doc.modules,
+            module,
+        );
+        if (modules === doc.modules) return doc;
         return {
             ...doc,
-            modules: doc.modules.map((item) => {
-                if (item.id === module.id) return module;
-                return item;
-            }),
+            modules,
         };
-    });
+    }
+    DiagramData.update(
+        replace,
+        textValue,
+    );
 }
 
 // 端口默认使用目录中的第一个类型。
@@ -114,14 +148,20 @@ export function replacePort(
     module: Module,
     direction: "inputs" | "outputs",
     port: Port,
+    textValue?: string,
 ) {
-    replaceModule({
-        ...module,
-        [direction]: module[direction].map((item) => {
-            if (item.id === port.id) return port;
-            return item;
-        }),
-    });
+    const ports = replaceItem(
+        module[direction],
+        port,
+    );
+    if (ports === module[direction]) return;
+    replaceModule(
+        {
+            ...module,
+            [direction]: ports,
+        },
+        textValue,
+    );
 }
 
 // 移除端口时同时断开父图和子图内通过它转接的连线。
@@ -142,6 +182,10 @@ export function deletePort(
                 return p.id !== id;
             }),
         };
+        if (
+            changed.inputs.length === module.inputs.length &&
+            changed.outputs.length === module.outputs.length
+        ) return doc;
         return {
             ...doc,
             modules: doc.modules.map((item) => {
@@ -197,27 +241,39 @@ export function addType(name: string) {
 }
 
 // 修改名称或颜色时保留原有类型编号。
-export function replaceType(type: DataType) {
-    DiagramData.update(function replace(doc) {
+export function replaceType(
+    type: DataType,
+    textValue?: string,
+) {
+    // 重置已经是默认值的颜色时保留原文档。
+    function replace(doc: Diagram) {
+        const types = replaceItem(
+            doc.types,
+            type,
+        );
+        if (types === doc.types) return doc;
         return {
             ...doc,
-            types: doc.types.map((item) => {
-                if (item.id === type.id) return type;
-                return item;
-            }),
+            types,
         };
-    });
+    }
+    DiagramData.update(
+        replace,
+        textValue,
+    );
 }
 
 // 已有端口引用的类型不能移除。
 export function deleteType(id: string) {
     DiagramData.update(function remove(doc) {
         if (typeUsage(doc.modules).has(id)) return doc;
+        const types = doc.types.filter(function keepType(item) {
+            return item.id !== id;
+        });
+        if (types.length === doc.types.length) return doc;
         return {
             ...doc,
-            types: doc.types.filter((item) => {
-                return item.id !== id;
-            }),
+            types,
         };
     });
 }
@@ -225,11 +281,13 @@ export function deleteType(id: string) {
 // 批量移除选中连线，不影响端口定义。
 export function deleteConnections(ids: Set<string>) {
     DiagramData.update(function remove(doc: Diagram) {
+        const connections = doc.connections.filter(function keepConnection(item) {
+            return !ids.has(item.id);
+        });
+        if (connections.length === doc.connections.length) return doc;
         return {
             ...doc,
-            connections: doc.connections.filter((c) => {
-                return !ids.has(c.id);
-            }),
+            connections,
         };
     });
 }
@@ -239,19 +297,26 @@ export function commentConnection(
     id: string,
     comment: string,
 ) {
-    DiagramData.update(function change(doc) {
+    // 只在连线存在且新注释有变化时写入。
+    function change(doc: Diagram) {
+        const index = doc.connections.findIndex(function matches(item) {
+            return item.id === id;
+        });
+        if (index < 0 || doc.connections[index].comment === comment) return doc;
+        const connections = doc.connections.slice();
+        connections[index] = {
+            ...connections[index],
+            comment,
+        };
         return {
             ...doc,
-            connections: doc.connections.map((c) => {
-                if (c.id === id)
-                    return {
-                        ...c,
-                        comment,
-                    };
-                return c;
-            }),
+            connections,
         };
-    });
+    }
+    DiagramData.update(
+        change,
+        comment,
+    );
 }
 
 // 跨越接口的连线与封装节点一起提交，避免中间状态出现在侧栏。

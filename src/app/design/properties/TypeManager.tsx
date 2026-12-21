@@ -93,11 +93,16 @@ function TypeForm(props: {
         item,
         count,
     } = props;
+    // 每次输入都同步类型名称，同一轮输入只产生一个历史版本。
     function handleName(e: ChangeEvent<HTMLInputElement>) {
-        replaceType({
-            ...item,
-            name: e.target.value,
-        });
+        const name = e.target.value;
+        replaceType(
+            {
+                ...item,
+                name,
+            },
+            name,
+        );
     }
     function handleColor(color: string) {
         replaceType({
