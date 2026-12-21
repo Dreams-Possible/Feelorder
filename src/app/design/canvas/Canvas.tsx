@@ -79,11 +79,9 @@ export function Canvas(props: CanvasProps) {
     );
     const {
         nodes,
-        edges,
         zoom,
     } = useOverview(
         graph.nodes,
-        graph.edges,
         level === "overview",
     );
     // 名称抵消画布缩放，保持可读。只改变文字，父框和内部布局沿用原尺寸。
@@ -169,7 +167,7 @@ export function Canvas(props: CanvasProps) {
             data-detail={level}
             style={style}
             nodes={nodes}
-            edges={edges}
+            edges={graph.edges}
             nodeTypes={nodeTypes}
             onlyRenderVisibleElements={true}
             elevateEdgesOnSelect={true}

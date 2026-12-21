@@ -47,14 +47,11 @@ export const geometry = {
 
     // 画布缩放、交互和连线绘制参数。
     canvas: {
-        // 从大到小依次显示完整内容、模块名称和概览。低于 10% 才合并过小的子模块。
-        fullZoom: 0.6,
-        titleZoom: 0.3,
-        childZoom: 0.1,
-        // 远景中至少留出五个汉字的宽度和两倍字高，否则由父模块代表。
+        // 达到对应倍率时显示完整内容或模块名称，更低倍率统一显示概览。
+        fullZoom: 0.5,
+        titleZoom: 0.2,
+        // 概览名称按屏幕像素设置字号上限，避免随画布一起缩小。
         summaryFontSize: 12,
-        minChildWidth: 60,
-        minChildHeight: 24,
         // 查看全图时在内容周围留出的空间比例。
         fitPadding: 0.18,
         // 手动放大的最高倍率。

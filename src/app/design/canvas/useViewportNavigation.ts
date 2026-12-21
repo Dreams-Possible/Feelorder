@@ -14,7 +14,7 @@ import type { ContractNodeType } from "./ContractNode";
 
 // 控制栏和导航入口使用相同的全图留白。
 export const fitOptions = {
-    // 全图范围包括概览中暂时隐藏的模块与端子，缩放往返时使用相同边界。
+    // 将概览中隐藏的空端子计入全图范围，保持各级缩放的布局边界一致。
     includeHiddenNodes: true,
     padding: geometry.canvas.fitPadding,
     maxZoom: geometry.canvas.overviewMaxZoom,
