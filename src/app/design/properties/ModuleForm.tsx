@@ -190,9 +190,9 @@ export function ModuleForm(props: {
         module,
         types,
     } = props;
-    // 三个文本框都实时预览，历史只记录离开对应字段时的结果。
+    // 名称和注释实时预览，历史只记录离开对应字段时的结果。
     function changeText(
-        field: "name" | "comment" | "content",
+        field: "name" | "comment",
         value: string,
     ) {
         replaceModule(
@@ -214,13 +214,6 @@ export function ModuleForm(props: {
     function handleComment(e: ChangeEvent<HTMLTextAreaElement>) {
         changeText(
             "comment",
-            e.target.value,
-        );
-    }
-    // 保存用户输入的原文和缩进，画布上的自动折行不写入文档。
-    function handleContent(e: ChangeEvent<HTMLTextAreaElement>) {
-        changeText(
-            "content",
             e.target.value,
         );
     }
@@ -247,16 +240,6 @@ export function ModuleForm(props: {
                     rows={2}
                     value={module.comment}
                     onChange={handleComment}
-                />
-            </label>
-            <label>
-                {text("content")}
-                <textarea
-                    className="module-content-editor"
-                    rows={5}
-                    spellCheck={false}
-                    value={module.content}
-                    onChange={handleContent}
                 />
             </label>
             <details>

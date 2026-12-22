@@ -1,15 +1,12 @@
 // 概览按父框整组收起或展开子模块，文档和画布的原始布局保持不变。
 import { useMemo } from "react";
-import {
-    useStore,
-    type Edge,
-} from "@xyflow/react";
+import type { Edge } from "@xyflow/react";
 
 import { geometry } from "../geometry";
 
 import type { ContractNodeType } from "./ContractNode";
 
-// 计算单个模块能放下名称的最小倍率。未测量时使用布局尺寸，尺寸未知则保持展开。
+// 计算子模块阻止整组归并的最低倍率，独立于名称显隐。尺寸未知时保持展开。
 function readableZoom(node: ContractNodeType): number {
     const width = node.measured?.width ?? node.width;
     const height = node.measured?.height ?? node.height;
@@ -59,22 +56,21 @@ function groupZooms(
 export function useOverview(
     nodes: ContractNodeType[],
     edges: Edge[],
-    enabled: boolean,
+    zoom: number,
 ) {
-    const zoom = useStore((state) => {
-        if (enabled) return state.transform[2];
-        return 0;
-    });
+    // 标题与概览模式共用父框标记，只有概览模式需要隐藏空端子。
+    const compact = zoom < geometry.canvas.fullZoom;
+    const overview = zoom < geometry.canvas.titleZoom;
     const limits = useMemo(
         function prepareGroups() {
-            if (!enabled) return;
+            if (!compact) return;
             return groupZooms(
                 nodes,
                 edges,
             );
         },
         [
-            enabled,
+            compact,
             nodes,
             edges,
         ],
@@ -89,7 +85,7 @@ export function useOverview(
         }
     }
 
-    const graph = useMemo(
+    return useMemo(
         function prepareOverview() {
             if (!limits) {
                 return {
@@ -106,7 +102,7 @@ export function useOverview(
             // 只看所属父框的统一阈值，兄弟模块不再按各自尺寸单独消失。
             function displayNode(node: ContractNodeType) {
                 const module = node.data.module;
-                const emptyBoundary = node.data.boundary &&
+                const emptyBoundary = overview && node.data.boundary &&
                     module.inputs.length === 0 &&
                     module.outputs.length === 0;
                 if (emptyBoundary || (node.parentId && !expanded.has(node.parentId))) {
@@ -141,13 +137,9 @@ export function useOverview(
         [
             limits,
             level,
+            overview,
             nodes,
             edges,
         ],
     );
-    return {
-        nodes: graph.nodes,
-        edges: graph.edges,
-        zoom,
-    };
 }

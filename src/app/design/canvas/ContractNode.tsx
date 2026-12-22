@@ -1,4 +1,4 @@
-// 在模块名称下显示用途，端口旁显示各自的注释，底部展示完整正文。
+// 在模块名称下显示用途，端口旁显示各自的注释，底部直接编辑完整正文。
 import {
     useLayoutEffect,
     useRef,
@@ -9,6 +9,7 @@ import {
     Handle,
     Position,
     NodeResizer,
+    useStore,
     useUpdateNodeInternals,
     type Node,
     type NodeProps,
@@ -24,6 +25,7 @@ import { geometry } from "../geometry";
 import { useDesignText } from "../messages";
 import { portColor } from "../colors";
 
+import { ModuleContent } from "./ModuleContent";
 import type {
     ContentArea,
     nodeGeometry,
@@ -68,6 +70,8 @@ export function ContractNode({
     id,
     data,
     selected,
+    width,
+    height,
 }: NodeProps<ContractNodeType>) {
     const text = useDesignText();
     const {
@@ -75,6 +79,14 @@ export function ContractNode({
         types,
         minimum,
     } = data;
+
+    // 复用 React Flow 测得的尺寸。只订阅空间等级，跨过阈值时才更新名称显隐。
+    const titleSpace = useStore(function checkTitleSpace(state) {
+        const zoom = state.transform[2];
+        if (zoom >= geometry.canvas.fullZoom) return;
+        if ((width ?? minimum.width) * zoom < geometry.node.minTitleWidth) return "narrow";
+        if ((height ?? minimum.height) * zoom < geometry.node.minTitleHeight) return "short";
+    });
 
     // 即使外框大小不变，端口增删和封装接口列宽变化也需要重新定位接线。
     const updateNodeInternals = useUpdateNodeInternals();
@@ -229,10 +241,17 @@ export function ContractNode({
                 ↗
             </button>
         );
-    // 注释和正文始终随模块展示，空白字段不占用空间。
+    // 子图的临时接口不对应真实模块，不能写入正文。
     let comment, content;
     if (module.comment.trim()) comment = <p>{module.comment.trim()}</p>;
-    if (minimum.contentHeight) content = <pre className="module-content">{module.content}</pre>;
+    if (!data.boundary) {
+        content = (
+            <ModuleContent
+                module={module}
+                selected={selected}
+            />
+        );
+    }
     let title = module.name;
     if (!title) title = text("unnamedNode");
     return (
@@ -241,8 +260,6 @@ export function ContractNode({
             style={
                 {
                     "--node-font-size": geometry.node.fontSize + "px",
-                    "--node-title-size": geometry.node.titleFontSize + "px",
-                    "--overview-title-size": geometry.node.overviewTitleSize + "px",
                     "--node-detail-size": geometry.node.detailFontSize + "px",
                     "--child-height": (data.childArea?.height ?? 0) + "px",
                     "--node-heading-height": minimum.headingHeight + "px",
@@ -267,7 +284,12 @@ export function ContractNode({
                 title={module.comment}
             >
                 <header>
-                    <strong title={title}>{title}</strong>
+                    <strong
+                        title={title}
+                        data-title-space={titleSpace}
+                    >
+                        {title}
+                    </strong>
                     {enter}
                 </header>
                 {comment}

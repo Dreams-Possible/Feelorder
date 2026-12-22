@@ -23,6 +23,7 @@ import {
     ContractNode,
     type ContractNodeType,
 } from "./ContractNode";
+import { ShowContent } from "./ModuleContent";
 import { useGraph } from "./useGraph";
 import { useOverview } from "./useOverview";
 import type { useSelection } from "./useSelection";
@@ -38,9 +39,17 @@ const multiKeys = [
     "Meta",
 ];
 
-// 根据画布倍率决定显示正文、名称还是概览。
-function displayLevel(state: ReactFlowState) {
-    const zoom = state.transform[2];
+// 完整模式下字号达到自然大小后，继续放大只需 React Flow 缩放画布。
+function displayZoom(state: ReactFlowState) {
+    const naturalZoom = geometry.node.minTitleFontSize / geometry.node.titleFontSize;
+    return Math.min(
+        state.transform[2],
+        Math.max(geometry.canvas.fullZoom, naturalZoom),
+    );
+}
+
+// 显示等级只控制信息密度，名称字号跨等级连续变化。
+function displayLevel(zoom: number) {
     if (zoom >= geometry.canvas.fullZoom) return "full";
     if (zoom >= geometry.canvas.titleZoom) return "title";
     return "overview";
@@ -68,7 +77,8 @@ interface CanvasProps {
 // 内置控制栏和大纲共用同一视口，子图接口只用来接线和查看父模块。
 export function Canvas(props: CanvasProps) {
     const { theme } = useTheme();
-    const level = useStore(displayLevel);
+    const zoom = useStore(displayZoom);
+    const level = displayLevel(zoom);
     const graph = useGraph(
         props.diagram,
         props.index,
@@ -80,20 +90,21 @@ export function Canvas(props: CanvasProps) {
     const {
         nodes,
         edges,
-        zoom,
     } = useOverview(
         graph.nodes,
         graph.edges,
-        level === "overview",
+        zoom,
     );
-    // 名称抵消画布缩放，保持可读。只改变文字，父框和内部布局沿用原尺寸。
-    let style: CSSProperties | undefined;
-    if (zoom) {
-        style = {
-            "--summary-size": geometry.canvas.summaryFontSize / zoom + "px",
-            "--summary-border": geometry.node.borderWidth / zoom + "px",
-        } as CSSProperties;
-    }
+    // React Flow 还会缩放整张画布，因此先将最低屏幕字号换算成画布内的字号。
+    const titleSize = Math.max(
+        geometry.node.titleFontSize,
+        geometry.node.minTitleFontSize / zoom,
+    );
+    const style = {
+        "--node-title-size": titleSize + "px",
+        "--summary-radius": geometry.canvas.overviewRadius / zoom + "px",
+        "--summary-border": geometry.node.borderWidth / zoom + "px",
+    } as CSSProperties;
     useViewportNavigation(
         graph.nodes,
         props.scope,
@@ -164,7 +175,7 @@ export function Canvas(props: CanvasProps) {
             />
         );
     }
-    return (
+    const canvas = (
         <ReactFlow<ContractNodeType>
             data-detail={level}
             style={style}
@@ -204,5 +215,10 @@ export function Canvas(props: CanvasProps) {
             />
             {miniMap}
         </ReactFlow>
+    );
+    return (
+        <ShowContent.Provider value={level === "full"}>
+            {canvas}
+        </ShowContent.Provider>
     );
 }
