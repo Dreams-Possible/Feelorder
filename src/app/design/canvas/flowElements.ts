@@ -18,32 +18,35 @@ import {
     portsMatch,
     projectConnections,
     type BoundaryIds,
+    type Position,
     type projectModules,
 } from "./subgraphView";
+
+// 子图重新排版会产生新的坐标对象，只有位置真的改变才需要刷新节点内容。
+function samePosition(
+    a?: Position,
+    b?: Position,
+) {
+    return a?.x === b?.x && a?.y === b?.y;
+}
 
 // 同一节点沿用 React Flow 的真实测量和正在进行的拖动。切换层级时移除原层节点。
 export function buildNodes(
     current: ContractNodeType[],
     view: ReturnType<typeof projectModules>,
     index: ReturnType<typeof indexModules>,
-    diagram: Diagram,
+    layout: Diagram["layout"],
     sizes: ReadonlyMap<
         string,
         Dimensions
     >,
-    selected: string[],
+    types: ContractNodeType["data"]["types"],
     onEnter: (id: string) => void,
     onResizeEnd: (
         id: string,
         size: ResizeParams,
     ) => void,
 ): ContractNodeType[] {
-    const types = new Map(diagram.types.map((type) => {
-        return [
-            type.id,
-            type,
-        ];
-    }));
     const existing = new Map<
         string,
         ContractNodeType
@@ -60,7 +63,7 @@ export function buildNodes(
     } = nestedLayout(
         view,
         index,
-        diagram.layout,
+        layout,
         sizes,
         existing,
     );
@@ -69,7 +72,7 @@ export function buildNodes(
         const size = boxes.get(id)!;
         const boundary = view.boundaries.get(id);
         const previous = existing.get(id);
-        const active = selected.includes(id);
+        const prior = previous?.data;
         // 当前独立视图的根没有父框。内嵌节点只需加上直属父框的内容留白。
         const parent = boxes.get(module.parentId)?.childArea;
         let position = positions.get(id)!;
@@ -81,18 +84,36 @@ export function buildNodes(
                 x: position.x + parent.origin.x,
                 y: position.y + parent.origin.y,
             };
-            extent = [
-                [
-                    parent.inset.x,
-                    parent.inset.y,
-                ],
-                [
-                    Infinity,
-                    Infinity,
-                ],
-            ];
+            // 左上限位取决于父框标题和端口宽度，切层时不能带入原父框的约束。
+            const limit = previous?.extent;
+            const { x, y } = parent.inset;
+            if (Array.isArray(limit) && limit[0][0] === x && limit[0][1] === y) {
+                extent = limit;
+            } else {
+                extent = [
+                    [x, y],
+                    [Infinity, Infinity],
+                ];
+            }
         }
         if (previous?.dragging || previous?.resizing) position = previous.position;
+        // 位置和外框尺寸可以单独变化。保持其他模块的 data 引用，避免重绘正文和端口。
+        const area = size.childArea;
+        const reuse = prior?.module === module &&
+            prior.types === types &&
+            prior.boundary === boundary &&
+            prior.onEnter === onEnter &&
+            prior.onResizeEnd === onResizeEnd &&
+            prior.childArea?.height === area?.height &&
+            samePosition(prior.childArea?.origin, area?.origin) &&
+            samePosition(prior.childArea?.inset, area?.inset) &&
+            samePosition(prior.origin, parent?.origin);
+        if (
+            reuse && previous &&
+            previous.width === size.width && previous.height === size.height &&
+            previous.parentId === parentId && previous.extent === extent &&
+            samePosition(previous.position, position)
+        ) return previous;
         return {
             ...previous,
             // React Flow 用编号查找 DOM 元素，外部文件的引号等字符只在这里编码。
@@ -103,18 +124,17 @@ export function buildNodes(
             type: "contract",
             width: size.width,
             height: size.height,
-            selected: active,
             selectable: !boundary,
             draggable: !boundary,
             deletable: !boundary,
-            data: {
+            data: reuse ? prior : {
                 module,
                 types,
                 minimum: size.minimum,
                 boundary,
-                childArea: size.childArea,
+                childArea: area,
                 origin: parent?.origin,
-                resizable: active && selected.length === 1 && !boundary && !module.subgraph,
+                resizable: prior?.resizable,
                 onEnter,
                 onResizeEnd,
             },
@@ -122,9 +142,33 @@ export function buildNodes(
     });
 }
 
+// 单选普通模块时才显示拉伸手柄。保留其余节点及测量数据，不触发布局计算。
+export function selectNodes(
+    nodes: ContractNodeType[],
+    selected: string[],
+) {
+    const ids = new Set(selected);
+    let next = nodes;
+    for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        const { data } = node;
+        const active = ids.has(data.module.id);
+        const resizable = active && ids.size === 1 && !data.boundary && !data.module.subgraph;
+        const sameHandle = Boolean(data.resizable) === resizable;
+        if (Boolean(node.selected) === active && sameHandle) continue;
+        if (next === nodes) next = nodes.slice();
+        next[i] = {
+            ...node,
+            selected: active,
+            data: sameHandle ? data : { ...data, resizable },
+        };
+    }
+    return next;
+}
+
 // 默认曲线保留独立的可选中区域，类型不一致的旧连线额外标出原因。
 export function buildEdges(
-    diagram: Diagram,
+    connections: Diagram["connections"],
     scope: string,
     scopes: ReadonlySet<string>,
     ids: BoundaryIds,
@@ -138,7 +182,7 @@ export function buildEdges(
     onSelectEdge: (id: string) => void,
 ): Edge[] {
     const links = projectConnections(
-        diagram.connections,
+        connections,
         scopes,
         scope,
         ids,

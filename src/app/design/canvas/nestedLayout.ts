@@ -165,7 +165,9 @@ export function nestedLayout(
     >();
     for (let i = view.modules.length - 1; i >= 0; i--) {
         const module = view.modules[i];
-        const minimum = nodeGeometry(module);
+        // 移动和测量不改变模块声明，沿用上次的文字和端口尺寸。实际占用高度仍按最新测量计算。
+        const prior = previous.get(module.id)?.data;
+        const minimum = prior?.module === module ? prior.minimum : nodeGeometry(module);
         const children = index.children.get(module.id);
         if (module.subgraph) {
             let bounds = {
@@ -188,7 +190,7 @@ export function nestedLayout(
                     module,
                     minimum,
                     bounds,
-                    previous.get(module.id)?.data.childArea,
+                    prior?.childArea,
                 ),
             );
         } else {

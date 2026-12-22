@@ -33,6 +33,7 @@ import type { ContractNodeType } from "./ContractNode";
 import {
     buildEdges,
     buildNodes,
+    selectNodes,
 } from "./flowElements";
 import {
     documentEndpoint,
@@ -136,6 +137,11 @@ export function useGraph(
         },
         [view],
     );
+    // 移动模块或收到尺寸测量时，端口仍引用原来的类型目录。
+    const types = useMemo(
+        () => new Map(diagram.types.map((type) => [type.id, type])),
+        [diagram.types],
+    );
 
     // 结束拉伸时保留本次手动大小，只有左上角的移动才会写入文档布局。
     const onResizeEnd = useCallback(
@@ -178,9 +184,9 @@ export function useGraph(
                     current,
                     view,
                     index,
-                    diagram,
+                    diagram.layout,
                     sizes,
-                    selected,
+                    types,
                     onEnter,
                     onResizeEnd,
                 );
@@ -189,9 +195,9 @@ export function useGraph(
         [
             view,
             index,
-            diagram,
+            diagram.layout,
             sizes,
-            selected,
+            types,
             onEnter,
             onResizeEnd,
             setNodes,
@@ -203,11 +209,23 @@ export function useGraph(
         [syncNodes],
     );
 
+    // 选区独立于布局。切层或新增模块时，等相应节点创建后再同步侧栏和画布的选择。
+    useLayoutEffect(
+        () => {
+            setNodes((current) => selectNodes(current, selected));
+        },
+        [
+            selected,
+            view,
+            setNodes,
+        ],
+    );
+
     // 框选只包含模块，连线单独选择。形状、端点和点击热区使用内置连线。
     useLayoutEffect(
         () => {
             setEdges(buildEdges(
-                diagram,
+                diagram.connections,
                 scope,
                 view.scopes,
                 ids,
@@ -219,7 +237,7 @@ export function useGraph(
             ));
         },
         [
-            diagram,
+            diagram.connections,
             scope,
             view.scopes,
             ids,
@@ -231,28 +249,12 @@ export function useGraph(
         ],
     );
 
-    // 原样应用节点变化。鼠标释放与方向键移动都会给出明确结束的坐标。
+    // 分开处理选区和几何变化。鼠标释放与方向键移动都会给出明确结束的坐标。
     function handleNodesChange(changes: NodeChange<ContractNodeType>[]) {
-        // 拉伸时在本次鼠标事件内完成尺寸更新，避免在浏览器测量上一帧时再次改动宽高。
-        const resizing = changes.some((item) => {
-            return item.type === "dimensions" && item.resizing;
-        });
-        if (resizing) {
-            flushSync(() => {
-                applyChanges(changes);
-            });
-            return;
-        }
-        applyChanges(changes);
-        // 用 React Flow 本次测得的高度更新父框和左右端子，不写入用户的尺寸设置。
-        if (scope || view.scopes.size > 1) {
-            const measured = changes.some((item) => {
-                return item.type === "dimensions" && item.resizing === undefined;
-            });
-            if (measured) syncNodes();
-        }
         // 选区与文档只使用文件中的原始编号。
         const selectedChanges: NodeSelectionChange[] = [];
+        let resizing = false;
+        let measured = false;
         const positions = new Map<
             string,
             Layout["position"]
@@ -263,6 +265,9 @@ export function useGraph(
                     ...item,
                     id: decodeURIComponent(item.id),
                 });
+            } else if (item.type === "dimensions") {
+                if (item.resizing) resizing = true;
+                if (item.resizing === undefined) measured = true;
             } else if (item.type === "position" && item.dragging === false && item.position) {
                 positions.set(
                     decodeURIComponent(item.id),
@@ -273,7 +278,22 @@ export function useGraph(
                 );
             }
         }
-        if (selectedChanges.length) changeSelection(selectedChanges);
+        // 选择只通过 changeSelection 回传，纯选区变化不再写入布局节点。
+        if (selectedChanges.length) {
+            changeSelection(selectedChanges);
+            changes = changes.filter((item) => item.type !== "select");
+            if (!changes.length) return;
+        }
+        // 拉伸时在本次鼠标事件内完成尺寸更新，避免在浏览器测量上一帧时再次改动宽高。
+        if (resizing) {
+            flushSync(() => {
+                applyChanges(changes);
+            });
+            return;
+        }
+        applyChanges(changes);
+        // 用 React Flow 本次测得的高度更新父框和左右端子，不写入用户的尺寸设置。
+        if (measured && (scope || view.scopes.size > 1)) syncNodes();
         moveModules(positions);
     }
 

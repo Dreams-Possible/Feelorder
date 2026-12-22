@@ -1,6 +1,7 @@
 // 在模块名称下显示用途，端口旁显示各自的注释，底部直接编辑完整正文。
 import {
     useLayoutEffect,
+    useMemo,
     useRef,
     type MouseEvent,
     type CSSProperties,
@@ -26,6 +27,7 @@ import { useDesignText } from "../messages";
 import { portColor } from "../colors";
 
 import { ModuleContent } from "./ModuleContent";
+import { useCompactLayout } from "./useCompactLayout";
 import type {
     ContentArea,
     nodeGeometry,
@@ -79,6 +81,7 @@ export function ContractNode({
         types,
         minimum,
     } = data;
+    const { root, layout } = useCompactLayout(id, module);
 
     // 复用 React Flow 测得的尺寸。只订阅空间等级，跨过阈值时才更新名称显隐。
     const titleSpace = useStore(function checkTitleSpace(state) {
@@ -90,14 +93,14 @@ export function ContractNode({
 
     // 即使外框大小不变，端口增删和封装接口列宽变化也需要重新定位接线。
     const updateNodeInternals = useUpdateNodeInternals();
-    const portLayout = JSON.stringify([
+    const portLayout = useMemo(() => JSON.stringify([
         minimum.inputWidth,
         minimum.outputWidth,
         minimum.headingHeight,
         minimum.contentHeight,
         module.inputs.map(portRow),
         module.outputs.map(portRow),
-    ]);
+    ]), [minimum, module.inputs, module.outputs]);
     const previous = useRef(portLayout);
     useLayoutEffect(
         () => {
@@ -133,19 +136,24 @@ export function ContractNode({
         }
 
         // 名称和类型可在悬停时查看，颜色优先采用端口自己的设置。
-        function renderPort(port: Port) {
+        function renderPort(port: Port, index: number) {
             const type = types.get(port.typeId);
-            const title = [
-                port.name,
-                port.comment,
-                type?.name ?? text("unknownType"),
-            ]
-                .filter(Boolean)
-                .join("\n");
-            let name = port.name;
-            if (!name) name = text("unnamedPort");
-            let note;
-            if (port.comment.trim()) note = <small>{port.comment.trim()}</small>;
+            const labelHeight = layout?.[direction][index];
+            let label;
+            if (labelHeight === undefined) {
+                const title = [
+                    port.name,
+                    port.comment,
+                    type?.name ?? text("unknownType"),
+                ].filter(Boolean).join("\n");
+                const note = port.comment.trim();
+                label = (
+                    <div className="port-label" title={title}>
+                        <span>{port.name || text("unnamedPort")}</span>
+                        {note && <small>{note}</small>}
+                    </div>
+                );
+            }
             const style = {
                 width: geometry.port.size,
                 height: geometry.port.size,
@@ -175,14 +183,9 @@ export function ContractNode({
                 <div
                     className="port-row"
                     key={port.id}
+                    style={{ flexBasis: labelHeight }}
                 >
-                    <div
-                        className="port-label"
-                        title={title}
-                    >
-                        <span>{name}</span>
-                        {note}
-                    </div>
+                    {label}
                     <Handle
                         id={handleId(
                             port.id,
@@ -243,8 +246,11 @@ export function ContractNode({
         );
     // 子图的临时接口不对应真实模块，不能写入正文。
     let comment, content;
-    if (module.comment.trim()) comment = <p>{module.comment.trim()}</p>;
-    if (!data.boundary) {
+    if (!layout && module.comment.trim()) comment = <p>{module.comment.trim()}</p>;
+    if (layout?.content) {
+        // 只保留等高空壳，父模块继续使用它绘制正文色块。
+        content = <pre className="module-content" style={{ height: layout.content }} />;
+    } else if (!layout && !data.boundary) {
         content = (
             <ModuleContent
                 module={module}
@@ -256,13 +262,14 @@ export function ContractNode({
     if (!title) title = text("unnamedNode");
     return (
         <div
+            ref={root}
             className={className}
             style={
                 {
                     "--node-font-size": geometry.node.fontSize + "px",
                     "--node-detail-size": geometry.node.detailFontSize + "px",
                     "--child-height": (data.childArea?.height ?? 0) + "px",
-                    "--node-heading-height": minimum.headingHeight + "px",
+                    "--node-heading-height": (layout?.heading ?? minimum.headingHeight) + "px",
                     "--node-text-padding": geometry.node.textPadding + "px",
                     "--comment-line-height": geometry.node.commentLineHeight + "px",
                     "--content-line-height": geometry.node.contentLineHeight + "px",

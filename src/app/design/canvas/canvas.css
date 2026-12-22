@@ -79,7 +79,6 @@
     overflow-wrap: anywhere; /* 没有空格的长标识符也可以换行。 */
 }
 .contract-node strong {
-    font-size: var(--node-title-size); /* 只补偿模块名称的字号，子图入口和端口仍按原比例缩放。 */
     font-weight: 600; /* 用半粗体突出模块名。 */
 }
 .contract-node strong, .contract-node .port-label span {
@@ -135,6 +134,7 @@
     font-size: var(--node-detail-size); /* 两类注释共用字号。 */
 }
 .contract-node .module-content {
+    box-sizing: border-box; /* 紧凑模式下占位高度包含正文的上下留白。 */
     flex-shrink: 0; /* 正文完整铺在所有端口和子模块下方。 */
     white-space: pre-wrap; /* 保留缩进和空行，长行在模块内部折行。 */
     overflow-wrap: anywhere; /* 连续标识符也可换行，避免横向溢出。 */
@@ -147,7 +147,6 @@
 }
 .contract-node .module-content-editor {
     field-sizing: content; /* 输入或自动折行时随正文增高，让画布测量完整内容。 */
-    box-sizing: border-box; /* 正文左右留白计入模块内部的可用宽度。 */
     width: 100%; /* 限定在模块内折行，避免长文本撑破手动设置的宽度。 */
     border: 0; /* 复用模块自身的外框，避免原生边框改变文字位置。 */
     resize: none; /* 统一使用画布节点的缩放手柄调整宽度。 */
@@ -228,9 +227,22 @@
     vector-effect: non-scaling-stroke; /* 缩放后仍按 React Flow 默认的屏幕宽度响应点击。 */
 }
 
-/* 缩小时保留文字占位，端口换行、父框尺寸和连线锚点不随显示等级变化。 */
+/* 缩小时只在测量期间保留隐藏文字，测量完成后按实际高度占位。 */
 .design-stage [data-detail]:not([data-detail="full"]) :is(.module-heading p, .port-label, .module-content, .react-flow__edge-textwrapper) {
     visibility: hidden; /* 省去正文、注释、端口名和连线提示的绘制。 */
+}
+/* 展开的父框在标题和概览模式下保留正文色块，概览边距和圆角由 ZoomStyle 补偿。 */
+.design-stage .overview-parent pre.module-content {
+    position: relative; /* 用正文自身的实际边界定位色块，避免覆盖上方的子模块。 */
+}
+.design-stage .overview-parent pre.module-content::before {
+    content: ""; /* 只绘制占位色块，不展示正文字符。 */
+    position: absolute; /* 脱离排版，保持父框尺寸和连线锚点不变。 */
+    inset: 0; /* 填满正文及其内边距。 */
+    visibility: visible; /* 仅让色块在隐藏正文时可见。 */
+    background: color-mix(in srgb, var(--accent) 16%, var(--theme-color-background)); /* 比完整模式的 5% 底色更明显，仍弱于父框标题。 */
+    border-radius: inherit; /* 沿用正文底部圆角。 */
+    pointer-events: none; /* 不拦截父模块的拖动与双击。 */
 }
 .design-stage [data-detail]:not([data-detail="full"]) .module-heading {
     box-shadow: none; /* 隐去分隔线，避免穿过居中的名称。 */
@@ -272,8 +284,6 @@
 }
 .design-stage [data-detail="overview"] .contract-node {
     --frame-color: color-mix(in srgb, var(--edge) 40%, var(--theme-color-surface)); /* 轮廓与主题辅助色同源，弱于模块名称。 */
-    box-shadow: inset 0 0 0 var(--summary-border) var(--frame-color); /* 补偿缩放，保持原始倍率下的边框粗细。 */
-    border-radius: var(--summary-radius); /* 用 geometry.canvas.overviewRadius 保持概览圆角的屏幕尺寸。 */
 }
 .design-stage [data-detail="overview"] .contract-node.is-selected {
     --frame-color: var(--accent); /* 选中项放大或缩小时都保留主题强调色。 */
