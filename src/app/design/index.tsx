@@ -1,4 +1,5 @@
 // 注册设计活动、文档编辑菜单、快捷键及中英文文本。
+import { createRef } from "react";
 import { Workflow } from "lucide-react";
 
 import { registerTranslations } from "../../framework/i18n";
@@ -12,7 +13,7 @@ import {
 } from "../../workspace";
 import { DiagramData } from "../share/document";
 
-import DesignEditor from "./Editor";
+import DesignEditor, { type ClipboardCommands } from "./Editor";
 import { canvasId } from "./navigation";
 import { Status } from "./Status";
 import { Sidebar } from "./Sidebar";
@@ -24,6 +25,9 @@ registerTranslations({
         "design.edit": "编辑(E)",
         "design.undo": "撤销",
         "design.redo": "恢复",
+        "design.cut": "剪切",
+        "design.copy": "复制",
+        "design.paste": "粘贴",
         "design.noFile": "从“文件”菜单打开文档，查看模块结构。",
         "design.empty": "当前文档没有模块。",
     },
@@ -32,6 +36,9 @@ registerTranslations({
         "design.edit": "Edit",
         "design.undo": "Undo",
         "design.redo": "Redo",
+        "design.cut": "Cut",
+        "design.copy": "Copy",
+        "design.paste": "Paste",
         "design.noFile": "Open a document from the File menu to see its modules.",
         "design.empty": "This document has no modules.",
     },
@@ -41,7 +48,11 @@ registerTranslations({
 const editShortcuts = {
     undo: "Ctrl+Z",
     redo: "Ctrl+Y",
+    cut: "Ctrl+X",
+    copy: "Ctrl+C",
+    paste: "Ctrl+V",
 };
+const clipboardRef = createRef<ClipboardCommands>();
 
 // 菜单与快捷键都只操作当前设计画布，前置窗口和 JSON 弹窗保留自己的输入行为。
 function canEditDocument(): boolean {
@@ -50,7 +61,7 @@ function canEditDocument(): boolean {
     return DiagramData.read() !== null;
 }
 
-// 在框架拦截按键前放行文本控件，原生撤销用尽时也不转交文档历史。
+// 输入控件自行处理文字的撤销、恢复和剪贴板操作。
 function allowEditShortcut(event: KeyboardEvent): boolean {
     let target = event.target;
     if (!(target instanceof Element)) target = document.activeElement;
@@ -71,6 +82,19 @@ function handleRedo(): void {
     DiagramData.redo();
 }
 
+// 文档可以在菜单展开后切换，执行时再读取当前画布。
+function handleCut(): void {
+    if (canEditDocument()) clipboardRef.current?.cut();
+}
+
+function handleCopy(): void {
+    if (canEditDocument()) clipboardRef.current?.copy();
+}
+
+function handlePaste(): void {
+    if (canEditDocument()) clipboardRef.current?.paste();
+}
+
 registerMenu({
     title: "design.edit",
     items: [
@@ -83,6 +107,21 @@ registerMenu({
             content: "design.redo",
             auxiliaryText: editShortcuts.redo,
             onClick: handleRedo,
+        },
+        {
+            content: "design.cut",
+            auxiliaryText: editShortcuts.cut,
+            onClick: handleCut,
+        },
+        {
+            content: "design.copy",
+            auxiliaryText: editShortcuts.copy,
+            onClick: handleCopy,
+        },
+        {
+            content: "design.paste",
+            auxiliaryText: editShortcuts.paste,
+            onClick: handlePaste,
         },
     ],
 });
@@ -97,6 +136,21 @@ export function useEditShortcuts(): void {
     useShortcut(
         editShortcuts.redo,
         handleRedo,
+        allowEditShortcut,
+    );
+    useShortcut(
+        editShortcuts.cut,
+        handleCut,
+        allowEditShortcut,
+    );
+    useShortcut(
+        editShortcuts.copy,
+        handleCopy,
+        allowEditShortcut,
+    );
+    useShortcut(
+        editShortcuts.paste,
+        handlePaste,
         allowEditShortcut,
     );
 }
@@ -115,7 +169,7 @@ registerTopActivity({
 // 设计页面与文档统计独立注册，关闭页面不会释放文件。
 Editor.register({
     id: canvasId,
-    view: <DesignEditor />,
+    view: <DesignEditor clipboardRef={clipboardRef} />,
 });
 
 // 只有成功新建或打开文档才激活画布。编辑、保存和另存为都沿用原编号。

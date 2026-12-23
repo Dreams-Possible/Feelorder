@@ -72,6 +72,18 @@ export function insertModule(
     return module.id;
 }
 
+// 一次性插入整组模块、布局和内部连线，撤销时一起移除。
+export function insertModules(batch: Pick<Diagram, "modules" | "connections" | "layout">) {
+    DiagramData.update(function insert(doc) {
+        return {
+            ...doc,
+            modules: [...doc.modules, ...batch.modules],
+            layout: [...doc.layout, ...batch.layout],
+            connections: batch.connections.length ? [...doc.connections, ...batch.connections] : doc.connections,
+        };
+    });
+}
+
 // 删除整个选中分支，同时移除所属位置及所有关联连线。
 export function deleteModules(ids: string[]) {
     DiagramData.update(function remove(doc) {
