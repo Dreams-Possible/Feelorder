@@ -117,6 +117,16 @@ Editor.register({
     id: canvasId,
     view: <DesignEditor />,
 });
+
+// 只有成功新建或打开文档才激活画布。编辑、保存和另存为都沿用原编号。
+let previousFileId = DiagramData.read()?.id;
+DiagramData.subscribe(function activateCanvas() {
+    const file = DiagramData.read();
+    if (file?.id === previousFileId) return;
+    previousFileId = file?.id;
+    if (file) Editor.open(canvasId);
+});
+
 registerStatus({
     id: "design.status",
     view: <Status />,
