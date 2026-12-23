@@ -9,12 +9,12 @@ import {
     useState,
     type KeyboardEvent,
     type PointerEvent,
-    type Ref,
 } from "react";
 import {
     ReactFlowProvider,
     useReactFlow,
     type Rect,
+    type XYPosition,
 } from "@xyflow/react";
 
 import { useI18n } from "../../framework/i18n";
@@ -40,19 +40,13 @@ import {
     scopeTrail,
 } from "./hierarchy";
 import { useCommands } from "./useCommands";
+import { canvasCommands, openCanvasMenu } from "./editMenu";
 import { Toolbar } from "./Toolbar";
 import { useDestination } from "./navigation";
 import { useDesignText } from "./messages";
 
-// 编辑菜单和快捷键共用当前画布的选区与粘贴位置，关闭画布时自动解除引用。
-export interface ClipboardCommands {
-    cut: () => void;
-    copy: () => void;
-    paste: () => void;
-}
-
 // 使用工作区编号隔离选中项、属性草稿和视口。
-export default function Editor(props: { clipboardRef: Ref<ClipboardCommands> }) {
+export default function Editor() {
     const { translate } = useI18n();
     const file = DiagramData.useDocument();
     if (!file) return <p className="design-hint">{translate("design.noFile")}</p>;
@@ -61,7 +55,6 @@ export default function Editor(props: { clipboardRef: Ref<ClipboardCommands> }) 
             <Page
                 fileId={file.id}
                 diagram={file.data}
-                clipboardRef={props.clipboardRef}
             />
         </ReactFlowProvider>
     );
@@ -71,7 +64,6 @@ export default function Editor(props: { clipboardRef: Ref<ClipboardCommands> }) 
 function Page(props: {
     fileId: number;
     diagram: Diagram;
-    clipboardRef: Ref<ClipboardCommands>;
 }) {
     const { diagram } = props;
     const text = useDesignText();
@@ -299,22 +291,20 @@ function Page(props: {
 
     // 只有实际剪走模块才清空选区，单独选中的连线保持不变。
     function cut() {
-        if (DiagramData.read()?.id !== props.fileId) return;
         if (cutModules(selected, boundsOf)) selectModules([]);
     }
 
     function copy() {
-        if (DiagramData.read()?.id !== props.fileId) return;
         copyModules(selected, boundsOf);
     }
 
     // 沿用添加模块的空位查找，整组移动到当前打开的图中，只选中新副本的最外层。
-    function paste() {
+    function paste(preferred?: XYPosition) {
         const stage = container.current;
-        if (!stage || DiagramData.read()?.id !== props.fileId) return;
+        if (!stage) return;
         let reveal: Rect | undefined;
         const ids = pasteModules(scope, (size) => {
-            const placement = findPlacement(flow, stage, panel.current, size);
+            const placement = findPlacement(flow, stage, panel.current, size, preferred);
             if (placement.focus) reveal = { ...placement.position, ...size };
             return placement.position;
         });
@@ -323,7 +313,35 @@ function Page(props: {
         followSelection();
         if (reveal) void flow.fitBounds(reveal);
     }
-    useImperativeHandle(props.clipboardRef, () => ({ cut, copy, paste }));
+
+    // 全选以文档层级为准，包含屏幕外的直属模块，排除更深的后代和临时接口。
+    function selectAll() {
+        const children = index.children.get(scope) ?? [];
+        selectModules(children.map((module) => module.id));
+        followSelection();
+    }
+    useImperativeHandle(canvasCommands, () => ({
+        fileId: props.fileId,
+        scope,
+        selected,
+        cut,
+        copy,
+        paste,
+        selectAll,
+    }));
+
+    // 右键选区内的模块时保留多选，右键其他模块时仅操作该模块。
+    function handleContextMenu(
+        point: Pick<MouseEvent, "clientX" | "clientY">,
+        targets?: string[],
+    ) {
+        if (targets && targets !== selected) {
+            selectModules(targets);
+            followSelection();
+        }
+        const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
+        openCanvasMenu(point, position, targets);
+    }
 
     // 只响应画布内部的删除操作。属性输入、菜单和其他工作区界面不共享这个按键。
     function handleKey(event: KeyboardEvent<HTMLDivElement>) {
@@ -425,6 +443,7 @@ function Page(props: {
                         diagram={diagram}
                         selection={selection}
                         onEnter={enter}
+                        onContextMenu={handleContextMenu}
                         onSelectEdge={handleSelectEdge}
                         onInspectEdge={inspectEdge}
                         onInspectModule={inspectModule}

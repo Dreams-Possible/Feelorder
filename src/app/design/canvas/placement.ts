@@ -1,4 +1,4 @@
-// 新模块优先放在视口内靠近中心的空位，不移动文档中已有的模块。
+// 新模块优先放在视口中心附近，右键粘贴时优先靠近点击位置。
 import type {
     ReactFlowInstance,
     Rect,
@@ -35,6 +35,7 @@ export function findPlacement(
         width: number;
         height: number;
     },
+    preferred?: XYPosition,
 ) {
     const view = toRect(
         flow,
@@ -55,10 +56,13 @@ export function findPlacement(
         flow,
         panel.getBoundingClientRect(),
     ));
-    const center = {
+    // 右键位置是整组左上角的目标坐标，其他入口仍将整组居中。
+    const target = preferred ?? {
         x: view.x + (view.width - size.width) / 2,
         y: view.y + (view.height - size.height) / 2,
     };
+    const maxX = view.x + view.width - size.width;
+    const maxY = view.y + view.height - size.height;
     const obstacles = occupied.map(function expand(box) {
         return {
             left: box.x - size.width - gap,
@@ -73,8 +77,9 @@ export function findPlacement(
     ) => {
         return a.left - b.left;
     });
-    // 最近空位必在中心线或障碍物边缘上。同行只扫描一次互相重叠的禁放区间。
-    const rows = new Set([center.y]);
+    // 目标靠近边缘时，一并检查能放下整组的最近一行。
+    const rows = new Set([target.y]);
+    if (preferred) rows.add(Math.max(view.y, Math.min(target.y, maxY)));
     for (const box of obstacles) {
         rows.add(box.top);
         rows.add(box.bottom);
@@ -87,24 +92,22 @@ export function findPlacement(
         a,
         b,
     ) => {
-        return Math.abs(a - center.y) - Math.abs(b - center.y);
+        return Math.abs(a - target.y) - Math.abs(b - target.y);
     });
     for (const y of sorted) {
-        const dy = (y - center.y) ** 2;
+        const dy = (y - target.y) ** 2;
         if (dy > bestVisible) break;
-        const inside = y >= view.y && y + size.height <= view.y + view.height;
+        const inside = y >= view.y && y <= maxY;
         if (!inside && dy >= best) continue;
         let left = -Infinity;
         function consider(right: number) {
             if (left > right) return;
-            const x = Math.max(
-                left,
-                Math.min(
-                    center.x,
-                    right,
-                ),
-            );
-            const distance = (x - center.x) ** 2 + dy;
+            let x = Math.max(left, Math.min(target.x, right));
+            // 仅在空位与视口相交时向内收，避免把副本移入障碍物。
+            if (preferred && inside && maxX >= view.x && left <= maxX && right >= view.x) {
+                x = Math.max(view.x, Math.min(x, maxX));
+            }
+            const distance = (x - target.x) ** 2 + dy;
             if (distance < best) {
                 nearest = {
                     x,
@@ -115,7 +118,7 @@ export function findPlacement(
             if (
                 inside &&
                 x >= view.x &&
-                x + size.width <= view.x + view.width &&
+                x <= maxX &&
                 distance < bestVisible
             ) {
                 visible = {
@@ -136,7 +139,7 @@ export function findPlacement(
         consider(Infinity);
     }
     return {
-        position: visible ?? nearest ?? center,
+        position: visible ?? nearest ?? target,
         focus: !visible,
     };
 }

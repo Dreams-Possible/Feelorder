@@ -22,6 +22,7 @@ import { useTheme } from "../../../framework/theme";
 import type { Diagram } from "../../share/document";
 import type { indexModules } from "../hierarchy";
 import { geometry } from "../geometry";
+import { isInputControl } from "../editMenu";
 
 import {
     ContractNode,
@@ -78,6 +79,7 @@ interface CanvasProps {
     focusId?: string;
     onFocused: () => void;
     onEnter: (id: string) => void;
+    onContextMenu: (point: Pick<MouseEvent, "clientX" | "clientY">, targets?: string[]) => void;
     onSelectEdge: (id: string) => void;
     onInspectEdge: (id: string) => void;
     onInspectModule: (id: string) => void;
@@ -197,6 +199,22 @@ function useCanvasEvents(
             if (node.data.boundary) props.onInterfaces();
             else if (node.data.module.subgraph) props.onEnter(node.data.module.id);
             else props.onInspectModule(node.data.module.id);
+        },
+        // 只把真实模块交给编辑菜单，正文输入区和子图入口保留各自的交互。
+        onNodeContextMenu(event, node) {
+            if (node.data.boundary || isInputControl(event.target)) return;
+            if (event.target instanceof Element && event.target.closest("button")) return;
+            const { props } = latest.current;
+            const id = node.data.module.id;
+            const selected = props.selection.modules;
+            props.onContextMenu(event, selected.includes(id) ? selected : [id]);
+        },
+        onSelectionContextMenu(event) {
+            const { props } = latest.current;
+            if (props.selection.modules.length) props.onContextMenu(event, props.selection.modules);
+        },
+        onPaneContextMenu(event) {
+            latest.current.props.onContextMenu(event);
         },
         onEdgeClick(_, edge) {
             latest.current.props.onSelectEdge(edge.id);

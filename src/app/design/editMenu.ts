@@ -1,0 +1,128 @@
+// 设计画布的标题栏、快捷键和右键菜单共用编辑操作及生效条件。
+import { createRef } from "react";
+import type { XYPosition } from "@xyflow/react";
+
+import { useShortcut } from "../../framework/shortcut";
+import { ContextMenu, Editor, FrontWindow, type MenuItem } from "../../workspace";
+import { DiagramData } from "../share/document";
+import { canvasId } from "./navigation";
+
+// 当前画布在挂载时提供操作，关闭时由 React 释放引用。
+interface CanvasCommands {
+    fileId: number;
+    scope: string;
+    selected: string[];
+    cut: () => void;
+    copy: () => void;
+    paste: (position?: XYPosition) => void;
+    selectAll: () => void;
+}
+export const canvasCommands = createRef<CanvasCommands>();
+
+// 隐藏的编辑器仍然挂载，执行命令时重新检查活动标签、弹窗和文件编号。
+function activeCanvas() {
+    if (Editor.read().activeEditorId !== canvasId || FrontWindow.read()) return;
+    if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
+    const current = canvasCommands.current;
+    if (current && current.fileId === DiagramData.read()?.id) return current;
+}
+
+// 输入控件自行处理文字的全选、撤销、恢复和剪贴板操作。
+export function isInputControl(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) target = document.activeElement;
+    if (target instanceof HTMLElement && target.isContentEditable) return true;
+    return target instanceof Element && !!target.closest("input, textarea, select");
+}
+
+function allowEditShortcut(event: KeyboardEvent): boolean {
+    return !isInputControl(event.target) && !!activeCanvas();
+}
+
+// 复选框、颜色选择器和下拉框没有可全选的文字，也不能让按键落到整个页面或背后的画布。
+function allowSelectAll(event: KeyboardEvent): boolean {
+    const target = event.target instanceof Element ? event.target : document.activeElement;
+    if (target instanceof HTMLSelectElement ||
+        (target instanceof HTMLInputElement && target.selectionStart === null)) {
+        event.preventDefault();
+        return false;
+    }
+    return !isInputControl(target);
+}
+
+const undo = {
+    content: "design.undo",
+    auxiliaryText: "Ctrl+Z",
+    onClick() {
+        if (activeCanvas()) DiagramData.undo();
+    },
+};
+const redo = {
+    content: "design.redo",
+    auxiliaryText: "Ctrl+Y",
+    onClick() {
+        if (activeCanvas()) DiagramData.redo();
+    },
+};
+const cut = {
+    content: "design.cut",
+    auxiliaryText: "Ctrl+X",
+    onClick() {
+        activeCanvas()?.cut();
+    },
+};
+const copy = {
+    content: "design.copy",
+    auxiliaryText: "Ctrl+C",
+    onClick() {
+        activeCanvas()?.copy();
+    },
+};
+const paste = {
+    content: "design.paste",
+    auxiliaryText: "Ctrl+V",
+    onClick() {
+        activeCanvas()?.paste();
+    },
+};
+const selectAll = {
+    content: "design.selectAll",
+    auxiliaryText: "Ctrl+A",
+    onClick() {
+        activeCanvas()?.selectAll();
+    },
+};
+
+export const editMenuItems: MenuItem[] = [undo, redo, cut, copy, paste, selectAll];
+
+// 全选只对输入控件放行。欢迎页等非编辑区域也要阻止浏览器选中整个页面。
+export function useEditShortcuts(): void {
+    useShortcut(undo.auxiliaryText, undo.onClick, allowEditShortcut);
+    useShortcut(redo.auxiliaryText, redo.onClick, allowEditShortcut);
+    useShortcut(cut.auxiliaryText, cut.onClick, allowEditShortcut);
+    useShortcut(copy.auxiliaryText, copy.onClick, allowEditShortcut);
+    useShortcut(paste.auxiliaryText, paste.onClick, allowEditShortcut);
+    useShortcut(selectAll.auxiliaryText, selectAll.onClick, allowSelectAll);
+}
+
+// 右键菜单用窗口坐标定位，粘贴保留打开菜单时换算好的画布坐标。
+export function openCanvasMenu(
+    point: Pick<MouseEvent, "clientX" | "clientY">,
+    position: XYPosition,
+    targets?: string[],
+) {
+    const current = activeCanvas();
+    if (!current) return;
+    const { fileId, scope } = current;
+    const items = targets ? [cut, copy, paste] : [paste, selectAll];
+    ContextMenu.open(point, items.map((item) => ({
+        ...item,
+        onClick() {
+            // 选区或文件改变后，旧菜单不能剪切新的目标。
+            const canvas = activeCanvas();
+            if (!canvas || canvas.fileId !== fileId || canvas.scope !== scope) return;
+            if (targets && canvas.selected !== targets) return;
+            if (item === paste) canvas.paste(position);
+            else item.onClick();
+        },
+    })));
+}
