@@ -4,14 +4,16 @@ import { Workflow } from "lucide-react";
 import { registerTranslations } from "../../framework/i18n";
 import { useShortcut } from "../../framework/shortcut";
 import {
-    registerEditor,
+    Editor,
+    FrontWindow,
     registerMenu,
     registerStatus,
     registerTopActivity,
 } from "../../workspace";
 import { DiagramData } from "../share/document";
 
-import Editor from "./Editor";
+import DesignEditor from "./Editor";
+import { canvasId } from "./navigation";
 import { Status } from "./Status";
 import { Sidebar } from "./Sidebar";
 import "./design.css";
@@ -41,8 +43,9 @@ const editShortcuts = {
     redo: "Ctrl+Y",
 };
 
-// JSON 草稿弹窗和工作区前置窗口打开时，不能修改背后的文档。
+// 菜单与快捷键都只操作当前设计画布，前置窗口和 JSON 弹窗保留自己的输入行为。
 function canEditDocument(): boolean {
+    if (Editor.read().activeEditorId !== canvasId || FrontWindow.read()) return false;
     if (document.querySelector('dialog[open], [aria-modal="true"]')) return false;
     return DiagramData.read() !== null;
 }
@@ -84,7 +87,7 @@ registerMenu({
     ],
 });
 
-// 在应用挂载时统一注册一次，让侧边栏和画布共用文档快捷键。
+// 应用挂载时注册一次，每次按键时检查当前活动编辑器。
 export function useEditShortcuts(): void {
     useShortcut(
         editShortcuts.undo,
@@ -110,9 +113,9 @@ registerTopActivity({
 });
 
 // 设计页面与文档统计独立注册，关闭页面不会释放文件。
-registerEditor({
-    id: "design.canvas",
-    view: <Editor />,
+Editor.register({
+    id: canvasId,
+    view: <DesignEditor />,
 });
 registerStatus({
     id: "design.status",

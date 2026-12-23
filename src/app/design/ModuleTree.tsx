@@ -12,11 +12,11 @@ import {
     File,
 } from "lucide-react";
 
-import { useWorkspace } from "../../workspace";
+import { Editor } from "../../workspace";
 import type { Module } from "../share/document";
 
 import { useDesignText } from "./messages";
-import { navigate } from "./navigation";
+import { canvasId, navigate } from "./navigation";
 import { groupModules } from "./hierarchy";
 
 interface BranchProps {
@@ -29,7 +29,6 @@ interface BranchProps {
 // 每个分支保留自己的展开状态，关闭时不挂载后代。
 function Branch(props: BranchProps) {
     const text = useDesignText();
-    const { openEditor } = useWorkspace();
     const [
         expanded,
         setExpanded,
@@ -43,7 +42,7 @@ function Branch(props: BranchProps) {
             fileId: props.fileId,
             moduleId: module?.id,
         });
-        openEditor("design.canvas");
+        Editor.open(canvasId);
     }
     // 所有层级共用同一种名称按钮，只有分支额外提供展开操作。
     function renderName(

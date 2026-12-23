@@ -12,7 +12,20 @@ import type { Diagram } from "./model";
 
 export type * from "./model";
 
-const content = SpaceFile.registerCodec({
+// 每份新文档都独立持有四组数据、附加字段和附件，首次保存时再编码。
+function create(): Diagram {
+    return {
+        modules: [],
+        connections: [],
+        types: [],
+        layout: [],
+        fileRoots: {},
+        attachments: {},
+    };
+}
+
+const content = SpaceFile.registerFormat({
+    create,
     decode,
     encode,
 });

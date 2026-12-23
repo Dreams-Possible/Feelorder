@@ -1,6 +1,9 @@
 // 侧栏可以先请求定位再打开画布，画布挂载后读取最后一次请求。
 import { useSyncExternalStore } from "react";
 
+// 画布注册、侧栏定位和编辑命令共用同一编辑器编号。
+export const canvasId = "design.canvas";
+
 // 定位信息只属于当前文件的视图，不写入文档。
 interface Destination {
     fileId: number;
