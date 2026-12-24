@@ -1,8 +1,11 @@
 // 树只展开当前可见的层级。箭头控制展开，名称负责定位。
 import {
     memo,
+    useLayoutEffect,
+    useRef,
     useState,
     useMemo,
+    type CSSProperties,
 } from "react";
 import {
     Box,
@@ -18,117 +21,98 @@ import type { Module } from "../share/document";
 import { useDesignText } from "./messages";
 import { canvasId, navigate } from "./navigation";
 import { groupModules } from "./hierarchy";
+import { useTreeRow } from "./treeSelection";
 
 interface BranchProps {
     fileId: number;
+    depth: number;
     name: string;
     groups: ReturnType<typeof groupModules>;
     module?: Module;
 }
 
-// 每个分支保留自己的展开状态，关闭时不挂载后代。
-function Branch(props: BranchProps) {
+// 每行只订阅自己的选中状态。折叠时卸载后代，定位深层节点时一次展开整条父链。
+const Branch = memo(function Branch(props: BranchProps) {
     const text = useDesignText();
-    const [
-        expanded,
-        setExpanded,
-    ] = useState(!props.module);
-    const children = props.groups.get(props.module?.id ?? "");
+    const { module, fileId, groups, depth } = props;
+    const id = module?.id ?? "";
+    const state = useTreeRow(fileId, id);
+    const row = useRef<HTMLDivElement>(null);
+    const [expanded, setExpanded] = useState(!module || (state.reveal && !state.selected));
+    const children = groups.get(id);
+    const name = props.name || text("unnamedNode");
+
+    // 只响应新的定位请求，不强制保持展开，也不把键盘焦点从画布移到树上。
+    useLayoutEffect(() => {
+        if (!state.reveal) return;
+        if (state.selected) {
+            row.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        } else {
+            setExpanded(true);
+        }
+    }, [state]);
+
+    function locate() {
+        navigate({ fileId, moduleId: module?.id });
+        Editor.open(canvasId);
+    }
     function handleToggle() {
         setExpanded(!expanded);
     }
-    function locate(module?: Module) {
-        navigate({
-            fileId: props.fileId,
-            moduleId: module?.id,
-        });
-        Editor.open(canvasId);
-    }
-    // 所有层级共用同一种名称按钮，只有分支额外提供展开操作。
-    function renderName(
-        name: string,
-        module?: Module,
-    ) {
-        let Icon = File;
-        if (module) Icon = Box;
-        if (module?.subgraph) Icon = Boxes;
-        function handleLocate() {
-            locate(module);
-        }
-        return (
-            <button
-                className="design-leaf"
-                title={name}
-                onClick={handleLocate}
-            >
-                <Icon
-                    size={14}
-                    aria-hidden={true}
-                />
-                <span>{name}</span>
-            </button>
-        );
-    }
-    // 叶子只提供定位按钮，不需要单独订阅工作区或维护展开状态。
-    function renderChild(module: Module) {
-        let name = module.name;
-        if (!name) name = text("unnamedNode");
-        if (!props.groups.has(module.id)) {
-            return (
-                <div
-                    className="design-tree-row"
-                    key={module.id}
-                >
-                    {renderName(
-                        name,
-                        module,
-                    )}
-                </div>
-            );
-        }
+    function renderChild(child: Module) {
         return (
             <Branch
-                key={module.id}
-                fileId={props.fileId}
-                name={name}
-                groups={props.groups}
-                module={module}
+                key={child.id}
+                fileId={fileId}
+                name={child.name}
+                groups={groups}
+                module={child}
+                depth={depth + 1}
             />
         );
     }
+
+    let Icon = File;
+    if (module) Icon = module.subgraph ? Boxes : Box;
     let control, content;
     if (children) {
-        let Arrow = ChevronRight;
-        let label = text("expand");
-        if (expanded) {
-            Arrow = ChevronDown;
-            label = text("collapse");
-            content = <div className="design-children">{children.map(renderChild)}</div>;
-        }
+        const Arrow = expanded ? ChevronDown : ChevronRight;
+        const label = expanded ? text("collapse") : text("expand");
         control = (
             <button
                 className="design-toggle"
                 aria-expanded={expanded}
-                aria-label={label + " " + props.name}
+                aria-label={label + " " + name}
                 onClick={handleToggle}
             >
                 <Arrow size={14} />
             </button>
         );
-    } else if (!props.module) content = <p>{text("empty")}</p>;
+        if (expanded) content = children.map(renderChild);
+    } else if (!module) content = <p>{text("empty")}</p>;
     return (
         <>
-            <div className="design-tree-row">
+            <div
+                ref={row}
+                className="design-tree-row"
+                data-selected={state.selected}
+                style={{ "--tree-depth": depth } as CSSProperties}
+            >
                 {control}
-                {renderName(
-                    props.name,
-                    props.module,
-                )}
+                <button
+                    className="design-leaf"
+                    title={name}
+                    aria-pressed={module ? state.selected : undefined}
+                    onClick={locate}
+                >
+                    <Icon size={14} aria-hidden={true} />
+                    <span>{name}</span>
+                </button>
             </div>
             {content}
         </>
     );
-}
+});
 
 // 只在模块内容发生变化时重建层级，平移和改变布局沿用同一份索引。
 export const ModuleTree = memo(function ModuleTree(props: {
@@ -145,6 +129,7 @@ export const ModuleTree = memo(function ModuleTree(props: {
     return (
         <Branch
             fileId={props.fileId}
+            depth={0}
             name={props.name}
             groups={groups}
         />

@@ -18,9 +18,8 @@
     display: grid; /* 箭头和定位按钮分别响应鼠标。 */
     grid-template-columns: 20px minmax(0, 1fr); /* 无子项时留出相同的箭头位。 */
     height: 22px; /* 沿用工作区参考的 VS Code 资源管理器行高。 */
-}
-.design-children {
-    margin-inline-start: 12px; /* 每级缩进略小于树图标，给长模块名留宽度。 */
+    padding-inline-start: calc(var(--tree-depth) * 12px); /* 只缩进内容，整行高亮从侧栏同一位置开始。 */
+    border-radius: var(--workspace-small-radius); /* 高亮行沿用工作区的小圆角。 */
 }
 .design-tree-row button {
     display: flex; /* 图标和模块名称在同一行。 */
@@ -37,6 +36,9 @@
 }
 .design-tree-row:hover {
     background: var(--theme-color-status-hover); /* 指示当前指针所在的整行。 */
+}
+.design-tree-row[data-selected="true"] {
+    background: color-mix(in srgb, var(--theme-color-accent) 15%, var(--theme-color-surface)); /* 明暗主题下都能区分选中行与悬停行。 */
 }
 .design-toggle {
     justify-content: center; /* 箭头居中放置。 */

@@ -2,16 +2,21 @@
 import {
     useState,
     useCallback,
+    useRef,
 } from "react";
 import type { NodeSelectionChange } from "@xyflow/react";
+
+import type { indexModules } from "../hierarchy";
+import { useTreeSelection } from "../treeSelection";
 
 interface Selection {
     modules: string[];
     edge: string | null;
+    reveal?: boolean;
 }
 
 // 单击、框选和侧栏定位共用同一份选区。
-export function useSelection() {
+export function useSelection(fileId: number, index: ReturnType<typeof indexModules>) {
     const [
         selection,
         setSelection,
@@ -19,11 +24,14 @@ export function useSelection() {
         modules: [],
         edge: null,
     });
+    useTreeSelection(fileId, index, selection);
+    const boxSelecting = useRef(false);
     const selectModules = useCallback(
-        (modules: string[]) => {
+        (modules: string[], reveal = true) => {
             setSelection({
                 modules,
                 edge: null,
+                reveal,
             });
         },
         [],
@@ -40,6 +48,8 @@ export function useSelection() {
     // 框选按批处理，避免每次经过一个模块都复制整份选区。
     const changeSelection = useCallback(
         (changes: NodeSelectionChange[]) => {
+            // 框选过程中可能短暂只有一个模块，此时只更新高亮。
+            const reveal = !boxSelecting.current && changes.some((change) => change.selected);
             setSelection(function apply(previous) {
                 const next = new Set(previous.modules);
                 for (const change of changes) {
@@ -49,12 +59,23 @@ export function useSelection() {
                 return {
                     modules: Array.from(next),
                     edge: null,
+                    reveal,
                 };
             });
         },
         [],
     );
     return {
+        setBoxSelecting(active: boolean) {
+            boxSelecting.current = active;
+        },
+        // 已选中的节点再次单击时，React Flow 不会重新发送选区变化。
+        revealModule(id: string) {
+            setSelection((previous) => {
+                if (previous.modules.length !== 1 || previous.modules[0] !== id) return previous;
+                return { ...previous, reveal: true };
+            });
+        },
         modules: selection.modules,
         edge: selection.edge,
         selectModules,

@@ -188,11 +188,23 @@ function useCanvasEvents(
         onNodeDragStart() {
             latest.current.props.onFollow();
         },
+        onSelectionStart() {
+            latest.current.props.selection.setBoxSelecting(true);
+        },
+        onSelectionEnd() {
+            latest.current.props.selection.setBoxSelecting(false);
+        },
         // 单击仅改变选区，双击进入子图或查看模块详情。
-        onNodeClick(_, node) {
+        onNodeClick(event, node) {
             const { props } = latest.current;
-            if (node.data.boundary) props.onInterfaceClick();
-            else props.onFollow();
+            if (node.data.boundary) {
+                props.onInterfaceClick();
+                return;
+            }
+            props.onFollow();
+            if (!event.ctrlKey && !event.metaKey && node.selected) {
+                props.selection.revealModule(node.data.module.id);
+            }
         },
         onNodeDoubleClick(_, node) {
             const { props } = latest.current;

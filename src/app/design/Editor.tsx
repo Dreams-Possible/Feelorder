@@ -85,19 +85,19 @@ function Page(props: {
         setInvalid,
     ] = useState(false);
     const panel = useRef<HTMLElement>(null);
-    const selection = useSelection();
-    const {
-        selectModules,
-        selectEdge,
-        modules: selected,
-        edge,
-    } = selection;
     const index = useMemo(
         () => {
             return indexModules(diagram.modules);
         },
         [diagram.modules],
     );
+    const selection = useSelection(props.fileId, index);
+    const {
+        selectModules,
+        selectEdge,
+        modules: selected,
+        edge,
+    } = selection;
     const [
         focusId,
         setFocusId,
@@ -317,7 +317,7 @@ function Page(props: {
     // 全选以文档层级为准，包含屏幕外的直属模块，排除更深的后代和临时接口。
     function selectAll() {
         const children = index.children.get(scope) ?? [];
-        selectModules(children.map((module) => module.id));
+        selectModules(children.map((module) => module.id), false);
         followSelection();
     }
     useImperativeHandle(canvasCommands, () => ({
