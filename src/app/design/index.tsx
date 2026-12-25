@@ -13,7 +13,7 @@ import { DiagramData } from "../share/document";
 
 import DesignEditor from "./Editor";
 import { editMenuItems } from "./editMenu";
-import { canvasId } from "./navigation";
+import { moduleCanvasId } from "../share/editors";
 import { Status } from "./Status";
 import { Sidebar } from "./Sidebar";
 import "./design.css";
@@ -65,7 +65,7 @@ registerTopActivity({
 
 // 设计页面与文档统计独立注册，关闭页面不会释放文件。
 Editor.register({
-    id: canvasId,
+    id: moduleCanvasId,
     view: <DesignEditor />,
 });
 
@@ -77,7 +77,7 @@ DiagramData.subscribe(function activateCanvas() {
     previousFileId = file?.id;
     // 用文件快捷键切换文档时，旧画布的右键菜单可能仍在显示。
     ContextMenu.close();
-    if (file) Editor.open(canvasId);
+    if (file) Editor.open(moduleCanvasId);
 });
 
 registerStatus({

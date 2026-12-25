@@ -1,7 +1,6 @@
 // 每份文件拥有独立的画布交互状态，页面卸载不释放工作区文档。
 import {
     useCallback,
-    useEffect,
     useImperativeHandle,
     useLayoutEffect,
     useMemo,
@@ -22,6 +21,7 @@ import {
     DiagramData,
     type Diagram,
 } from "../share/document";
+import { useNavigation, useParentShortcut, type DesignTarget } from "../share/navigation";
 import { moduleCanvasId } from "../share/editors";
 import { usePropertyAction } from "../share/properties/actions";
 import { createModule } from "./operations/create";
@@ -47,7 +47,6 @@ import {
 } from "./hierarchy";
 import { canvasCommands, openCanvasMenu } from "./editMenu";
 import { Toolbar } from "./Toolbar";
-import { useDestination } from "./navigation";
 import { useDesignText } from "./messages";
 
 // 使用工作区编号隔离选中项、属性草稿和视口。
@@ -103,10 +102,7 @@ function Page(props: {
         modules: selected,
         edge,
     } = selection;
-    const [
-        focusId,
-        setFocusId,
-    ] = useState<string>();
+    const [focus, setFocus] = useState<DesignTarget | undefined>({ kind: "module", id: "" });
 
     // 已打开的窗口跟随当前选择，关闭状态保持不变。
     const followSelection = useCallback(
@@ -120,11 +116,11 @@ function Page(props: {
         [],
     );
 
-    // 切换层级保留属性窗口的开关状态，不保留原层的选择。
+    // 切换层级保留属性窗口开关。返回上层时选中刚离开的模块。
     const enter = useCallback(
-        (id: string) => {
-            setFocusId("");
-            selectModules([]);
+        (id: string, highlight?: string) => {
+            setFocus({ kind: "module", id: "" });
+            selectModules(highlight ? [highlight] : []);
             followSelection();
             setScope(id);
         },
@@ -133,6 +129,11 @@ function Page(props: {
             followSelection,
         ],
     );
+
+    useParentShortcut(moduleCanvasId, scope, () => {
+        const current = index.byId.get(scope);
+        if (current) enter(current.parentId, current.id);
+    });
 
     // 删除、撤销或恢复后，在画布显示前修正已失效的层级、定位请求和选区。
     const previousIndex = useRef(index);
@@ -150,8 +151,11 @@ function Page(props: {
             previousIndex.current = index;
 
             // 当前层仍在时保留视口和仍有效的选择，避免删除键作用于已消失的对象。
-            if (focusId && index.byId.get(focusId)?.parentId !== scope) {
-                setFocusId(undefined);
+            if (focus?.id) {
+                const valid = focus.kind === "connection"
+                    ? diagram.connections.some((link) => link.id === focus.id && link.scopeId === scope)
+                    : index.byId.get(focus.kind === "port" ? focus.moduleId : focus.id)?.parentId === scope;
+                if (!valid) setFocus(undefined);
             }
             if (edge !== null) {
                 // 删除端口或模块时，所选连线也可能随之消失。
@@ -171,7 +175,7 @@ function Page(props: {
             index,
             scope,
             enter,
-            focusId,
+            focus,
             edge,
             diagram.connections,
             selected,
@@ -190,39 +194,28 @@ function Page(props: {
             followSelection,
         ],
     );
-    const destination = useDestination();
-    // 定位完成就清除请求，后续普通操作不改变视口。
-    const finishFocus = useCallback(
-        () => {
-            setFocusId(undefined);
-        },
-        [],
-    );
-    // 侧栏只发定位请求，画布在目标层同步后完成居中。
-    useEffect(
-        () => {
-            if (!destination || destination.fileId !== props.fileId) {
-                setFocusId("");
-                return;
-            }
-            const module = DiagramData.read()?.data.modules.find((item) => {
-                return item.id === destination.moduleId;
-            });
-            if (!module) {
-                enter("");
-                return;
-            }
+    const finishFocus = useCallback(() => setFocus(undefined), []);
+
+    // 先切到目标所在层。端口编号只在模块内唯一，连线则按自身作用域定位。
+    useNavigation(moduleCanvasId, (target) => {
+        if (target.kind === "type") return;
+        if (target.kind === "connection") {
+            const link = diagram.connections.find((item) => item.id === target.id);
+            if (!link) return;
+            enter(link.scopeId);
+            selectEdge(link.id);
+        } else {
+            if (!target.id) return enter("");
+            const module = index.byId.get(target.kind === "port" ? target.moduleId : target.id);
+            if (!module) return;
+            if (target.kind === "port" &&
+                !module.inputs.some((port) => port.id === target.id) &&
+                !module.outputs.some((port) => port.id === target.id)) return;
             enter(module.parentId);
-            selectModules([module.id]);
-            setFocusId(module.id);
-        },
-        [
-            destination,
-            props.fileId,
-            enter,
-            selectModules,
-        ],
-    );
+            selectModules([module.id], true, target.kind === "port" ? target.id : undefined);
+        }
+        setFocus(target);
+    });
 
     // 双击连线时同时打开属性窗口。
     function inspectEdge(id: string) {
@@ -271,7 +264,7 @@ function Page(props: {
         selectModules([id]);
         setInvalid(false);
         setMode("follow");
-        if (placement.focus || !panel.current || flow.getZoom() < 1) setFocusId(id);
+        if (placement.focus || !panel.current || flow.getZoom() < 1) setFocus({ kind: "module", id });
     }
 
     // 用画布坐标统一不同父框里的选区，模块编号只在查询 React Flow 时编码。
@@ -443,7 +436,7 @@ function Page(props: {
                     <Canvas
                         panel={panel}
                         scope={scope}
-                        focusId={focusId}
+                        focus={focus}
                         onFocused={finishFocus}
                         index={index}
                         diagram={diagram}

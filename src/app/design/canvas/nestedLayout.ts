@@ -155,6 +155,7 @@ export function nestedLayout(
         string,
         ContractNodeType
     >,
+    types?: ContractNodeType["data"]["types"],
 ) {
     const positions = indexLayout(layout);
     const boxes = new Map<
@@ -165,7 +166,8 @@ export function nestedLayout(
         const module = view.modules[i];
         // 移动和测量不改变模块声明，沿用上次的文字和端口尺寸。实际占用高度仍按最新测量计算。
         const prior = previous.get(module.id)?.data;
-        const minimum = prior?.module === module ? prior.minimum : nodeGeometry(module);
+        const minimum = prior?.module === module && (!types || prior.types === types)
+            ? prior.minimum : nodeGeometry(module, types);
         if (!view.scopes.has(module.id)) {
             boxes.set(module.id, { minimum, width: minimum.width, height: minimum.height });
             continue;

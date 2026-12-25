@@ -8,7 +8,8 @@ import { DiagramData, type DataType } from "../share/document";
 import { typeCanvasId } from "../share/editors";
 import { indexTypes, typePath } from "./hierarchy";
 import { useTypeText } from "./messages";
-import { enterType, revealType, useTypeView } from "./navigation";
+import { navigate } from "../share/navigation";
+import { useTypeView } from "./navigation";
 import { TypeIcon, typeStyle } from "./TypeCard";
 
 const TypeTree = memo(function TypeTree({ name, types }: { name: string; types: DataType[] }) {
@@ -57,9 +58,7 @@ const TypeTree = memo(function TypeTree({ name, types }: { name: string; types: 
             setFolded(next);
         }
         function locate() {
-            if (id) revealType(id, index);
-            else enterType(index, "");
-            Editor.open(typeCanvasId);
+            navigate({ kind: "type", id });
         }
         rows.push(
             <div

@@ -1,0 +1,107 @@
+/* 查询框停留在侧栏顶部，结果可以独立滚动。 */
+.search-sidebar {
+    padding: 0 var(--workspace-activity-lane) 12px;
+    overflow-wrap: anywhere;
+}
+.search-sidebar h2 {
+    margin: 0;
+    font-size: inherit;
+    line-height: var(--workspace-title-height);
+}
+.search-sidebar p {
+    color: var(--theme-color-text-muted);
+    margin: 8px 0;
+    font-size: 12px;
+}
+.search-tools {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 3px 0 1px;
+    background: var(--theme-color-surface);
+}
+.search-field, .search-group header {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.search-field {
+    padding: 0 5px 0 8px;
+    border: 1px solid var(--theme-color-surface-border);
+    background: var(--theme-color-background);
+    border-radius: var(--workspace-small-radius);
+    color: var(--theme-color-text-muted);
+}
+.search-field:focus-within {
+    border-color: var(--theme-color-accent);
+}
+.search-field input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 0;
+    font: inherit;
+    color: var(--theme-color-text);
+    background: transparent;
+    border: none;
+    outline: none;
+}
+.search-sidebar button {
+    color: inherit;
+    font: inherit;
+    border: none;
+    background: transparent;
+    border-radius: var(--workspace-small-radius);
+    cursor: pointer;
+}
+.search-field button {
+    display: flex;
+    padding: 3px;
+}
+.search-sidebar button:hover {
+    background: var(--theme-color-status-hover);
+}
+.search-group {
+    border-top: 1px solid var(--theme-color-surface-border);
+    padding: 8px 0;
+}
+.search-group header {
+    padding: 0 5px 3px;
+}
+.search-group header strong, .search-group p {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+.search-group header svg {
+    flex-shrink: 0;
+}
+.search-group header span {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--theme-color-text-muted);
+}
+.search-group p {
+    margin: 0 4px 4px 26px;
+}
+.search-match {
+    display: flex;
+    align-items: baseline;
+    text-align: left;
+    width: 100%;
+    gap: 8px;
+    padding: 5px 6px;
+    line-height: 1.45;
+}
+.search-match > span:first-child {
+    font-size: 12px;
+    flex-shrink: 0;
+    color: var(--theme-color-text-muted);
+}
+.search-match[aria-current="true"] {
+    background: color-mix(in srgb, var(--theme-color-accent) 15%, var(--theme-color-surface));
+}
+.search-match mark {
+    color: inherit;
+    background: color-mix(in srgb, #eaa326 34%, transparent);
+    border-radius: 2px;
+}

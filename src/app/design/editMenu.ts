@@ -5,9 +5,8 @@ import type { XYPosition } from "@xyflow/react";
 import { useShortcut } from "../../framework/shortcut";
 import { ContextMenu, Editor, FrontWindow, type MenuItem } from "../../workspace";
 import { DiagramData } from "../share/document";
-import { typeCanvasId } from "../share/editors";
+import { moduleCanvasId, typeCanvasId } from "../share/editors";
 import { propertyItem, toggleProperties } from "../share/properties/actions";
-import { canvasId } from "./navigation";
 
 // 当前画布在挂载时提供操作，关闭时由 React 释放引用。
 interface CanvasCommands {
@@ -26,11 +25,11 @@ export const canvasCommands = createRef<CanvasCommands>();
 function canEditDocument() {
     if (FrontWindow.read() || document.querySelector('dialog[open], [aria-modal="true"]')) return false;
     const { activeEditorId } = Editor.read();
-    return (activeEditorId === canvasId || activeEditorId === typeCanvasId) && !!DiagramData.read();
+    return (activeEditorId === moduleCanvasId || activeEditorId === typeCanvasId) && !!DiagramData.read();
 }
 
 function activeCanvas() {
-    if (Editor.read().activeEditorId !== canvasId || !canEditDocument()) return;
+    if (Editor.read().activeEditorId !== moduleCanvasId || !canEditDocument()) return;
     const current = canvasCommands.current;
     if (current && current.fileId === DiagramData.read()?.id) return current;
 }

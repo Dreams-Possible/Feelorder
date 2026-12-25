@@ -14,6 +14,7 @@ import { ChevronRight, Maximize, Minus, Plus, SlidersHorizontal } from "lucide-r
 
 import { ContextMenu } from "../../workspace";
 import { typeCanvasId } from "../share/editors";
+import { useNavigation, useParentShortcut } from "../share/navigation";
 import { propertyItem, usePropertyAction } from "../share/properties/actions";
 import { DiagramData, type Diagram } from "../share/document";
 import { Dropdown } from "../share/Dropdown";
@@ -115,6 +116,16 @@ function TypeCanvas({ diagram }: { diagram: Diagram }) {
     useLayoutEffect(() => {
         locate();
     }, [viewportInitialized, width, height, reveal, scope, nodes.length, showPanel]);
+
+    useNavigation(typeCanvasId, (target) => {
+        if (target.kind !== "type") return;
+        if (!target.id) enterType(index, "");
+        else if (index.byId.has(target.id)) revealType(target.id, index);
+    });
+
+    useParentShortcut(typeCanvasId, scope, () => {
+        enterType(index, path[path.length - 2] ?? "", scope);
+    });
 
     function enter(id: string) {
         enterType(index, id);

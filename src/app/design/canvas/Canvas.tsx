@@ -21,6 +21,7 @@ import "@xyflow/react/dist/style.css";
 import { useTheme } from "../../../framework/theme";
 import { ContextMenu } from "../../../workspace";
 import { propertyItem } from "../../share/properties/actions";
+import type { DesignTarget } from "../../share/navigation";
 import type { Diagram } from "../../share/document";
 import type { indexModules } from "../hierarchy";
 import { geometry } from "../geometry";
@@ -79,7 +80,7 @@ interface CanvasProps {
     scope: string;
     selection: ReturnType<typeof useSelection>;
     panel: RefObject<HTMLElement | null>;
-    focusId?: string;
+    focus?: DesignTarget;
     onFocused: () => void;
     onEnter: (id: string) => void;
     onContextMenu: (point: Pick<MouseEvent, "clientX" | "clientY">, targets?: string[]) => void;
@@ -114,8 +115,9 @@ export function Canvas(props: CanvasProps) {
     );
     useViewportNavigation(
         graph.nodes,
+        graph.edges,
         props.scope,
-        props.focusId,
+        props.focus,
         props.panel,
         props.onFocused,
     );
@@ -167,7 +169,7 @@ export function Canvas(props: CanvasProps) {
     );
     return (
         <ShowContent.Provider value={level === "full"}>
-            <ZoomStyle canvasId={canvasId} />
+            <ZoomStyle canvasId={canvasId} portId={props.selection.portId} />
             <RequestLayout.Provider value={graph.requestLayout}>{canvas}</RequestLayout.Provider>
         </ShowContent.Provider>
     );

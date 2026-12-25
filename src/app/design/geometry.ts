@@ -22,14 +22,19 @@ export const geometry = {
         // 正文默认容纳约 48 个等宽字符，超过后向下换行，不限制行数。
         contentWidth: 384,
         portCommentWidth: 120,
-        // 端口中心距大于 20px 的抓取区域，避免相邻行争抢点击。
-        rowHeight: 24,
+        // 端口名称与类型各占一行，另留 7px 上下间距。
+        rowHeight: 41,
+        minPortWidth: 76,
+        typeArrowWidth: 16,
         portPadding: 4,
         // 节点挂载前估算中英文名称宽度，不依赖 DOM 测量。
         wideChar: 14,
         narrowChar: 8,
         // 定位圆心和计算外高使用相同的边框厚度。
         borderWidth: 1,
+        // 选中轮廓及其外沿只用于绘制，缩小时按屏幕像素保持可见。
+        selectedBorderWidth: 2,
+        selectedHaloWidth: 2,
         fontSize: 13,
     },
 

@@ -1,94 +1,73 @@
-// 画布中的模块正文沿用原有布局，只有完整模式需要可编辑的文本框。
-import {
-    createContext,
-    useContext,
-    useState,
-    type ChangeEvent,
-    type MouseEvent,
-} from "react";
+// 完整模式下标题、注释与正文共用输入回显和历史分组。缩小时卸载编辑框。
+import { createContext, useState, type ChangeEvent, type MouseEvent } from "react";
 
 import type { Module } from "../../share/document";
-import { replaceModule } from "../operations/edit";
-import { useDesignText } from "../messages";
 import { useTextEdit } from "../../share/properties/useTextEdit";
+import { useDesignText } from "../messages";
+import { replaceModule } from "../operations/edit";
 
 // 共享画布已有的分级结果，避免每个模块都订阅连续缩放事件。
 export const ShowContent = createContext(false);
 
-// 已有正文的模块可直接编辑，空模块通过选中显示入口。
-interface ContentProps {
+interface TextProps {
     module: Module;
+    field: "name" | "comment" | "content";
     selected: boolean;
 }
 
-// 缩小时保留文字占位，卸载输入框以结束编辑并释放焦点。
-export function ModuleContent(props: ContentProps) {
-    const visible = useContext(ShowContent);
-    if (!visible) {
-        if (!props.module.content.trim()) return null;
-        return <pre className="module-content">{props.module.content}</pre>;
-    }
-    return (
-        <ContentEditor
-            module={props.module}
-            selected={props.selected}
-        />
-    );
-}
-
-// 原生文本框负责光标、选择和文字级撤销，失焦或卸载时提交一次文档历史。
-function ContentEditor(props: ContentProps) {
-    const { module } = props;
+export function ModuleText({ module, field, selected }: TextProps) {
     const text = useDesignText();
-    const {
-        handleFocus,
-        handleBlur,
-    } = useTextEdit();
+    const { handleFocus, handleBlur } = useTextEdit();
+    // 节点较文档晚一步同步，输入期间保留原生光标、选区和文字撤销。
+    const [draft, setDraft] = useState<string>();
 
-    // 画布节点稍后才同步文档，输入期间先回显当前值，避免旧值回写打断光标和原生撤销。
-    const [
-        draft,
-        setDraft,
-    ] = useState<string>();
-
-    // 保留用户输入的缩进和换行，自动折行只影响显示。
-    function handleChange(event: ChangeEvent<HTMLTextAreaElement>) {
-        const content = event.currentTarget.value;
-        replaceModule(
-            {
-                ...module,
-                content,
-            },
-            content,
-        );
-        setDraft(content);
+    function change(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+        const value = event.currentTarget.value;
+        replaceModule({ ...module, [field]: value }, value);
+        setDraft(value);
     }
 
-    // 离开正文后继续跟随文档版本，画布撤销和恢复的结果可以立即显示。
-    function finishEditing() {
+    function finish() {
         handleBlur();
         setDraft(undefined);
     }
 
-    // 双击正文时只选词，避免进入模块。
-    function handleDoubleClick(event: MouseEvent<HTMLTextAreaElement>) {
+    // 双击文本选词，标题栏留白仍可拖动和双击进入模块。
+    function selectWord(event: MouseEvent) {
         event.stopPropagation();
     }
 
-    // 键盘聚焦时节点可能尚未选中。清空文字后仍保留输入框，直到失焦才收起。
-    if (!props.selected && !module.content && draft === undefined) return null;
+    const input = {
+        "aria-label": text(field),
+        value: draft ?? module[field],
+        spellCheck: false,
+        onFocus: handleFocus,
+        onChange: change,
+        onBlur: finish,
+        onDoubleClick: selectWord,
+    };
+    if (field === "name") {
+        return (
+            <input
+                {...input}
+                className="module-name nodrag nopan"
+                placeholder={text("unnamedNode")}
+                onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+                }}
+            />
+        );
+    }
+
+    // 选中时提供空字段入口。编辑中即使删空，也保留输入框直到失焦。
+    if (!selected && !module[field] && draft === undefined) return null;
+    const comment = field === "comment";
     return (
         <textarea
-            className="module-content module-content-editor nodrag nopan"
-            aria-label={text("content")}
-            placeholder={text("addContent")}
+            {...input}
+            className={comment ? "module-comment nodrag nopan" : "module-content module-content-editor nodrag nopan"}
+            placeholder={text(comment ? "addComment" : "addContent")}
             rows={1}
-            spellCheck={false}
-            value={draft ?? module.content}
-            onFocus={handleFocus}
-            onChange={handleChange}
-            onBlur={finishEditing}
-            onDoubleClick={handleDoubleClick}
         />
     );
 }

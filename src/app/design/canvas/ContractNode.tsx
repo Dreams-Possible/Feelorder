@@ -1,5 +1,6 @@
-// 在模块名称下显示用途，端口旁显示各自的注释，底部直接编辑完整正文。
+// 模块显示名称、用途和端口，可直接编辑端口名称、类型与正文。
 import {
+    useContext,
     useLayoutEffect,
     useMemo,
     useRef,
@@ -24,7 +25,8 @@ import { geometry } from "../geometry";
 import { useDesignText } from "../messages";
 import { portColor } from "../colors";
 
-import { ModuleContent } from "./ModuleContent";
+import { ModuleText, ShowContent } from "./ModuleContent";
+import { PortFields } from "./PortFields";
 import { useCompactLayout } from "./useCompactLayout";
 import type {
     ContentArea,
@@ -74,6 +76,7 @@ export function ContractNode({
         minimum,
     } = data;
     const expanded = Boolean(data.childArea);
+    const full = useContext(ShowContent);
     const { root, layout } = useCompactLayout(id, module, expanded ? minimum.headingHeight : undefined);
 
     // 复用 React Flow 测得的尺寸。只订阅空间等级，跨过阈值时才更新名称显隐。
@@ -129,22 +132,31 @@ export function ContractNode({
             kind = "target";
         }
 
-        // 名称和类型可在悬停时查看，颜色优先采用端口自己的设置。
+        // 进入模块后两侧的临时接口方向相反，编辑应写回所属模块的真实端口。
+        const owner = data.boundary ? module.parentId : module.id;
+        const portSide = data.boundary ? (data.boundary === "input" ? "inputs" : "outputs") : direction;
         function renderPort(port: Port, index: number) {
             const type = types.get(port.typeId);
             const labelHeight = layout?.[direction][index];
+            const note = port.comment.trim();
             let label;
             if (labelHeight === undefined) {
-                const title = [
-                    port.name,
-                    port.comment,
-                    type?.name ?? text("unknownType"),
-                ].filter(Boolean).join("\n");
-                const note = port.comment.trim();
                 label = (
-                    <div className="port-label" title={title}>
-                        <span>{port.name || text("unnamedPort")}</span>
-                        {note && <small>{note}</small>}
+                    <div className="port-label">
+                        {full ? (
+                            <PortFields
+                                moduleId={owner}
+                                direction={portSide}
+                                port={port}
+                                types={types}
+                            />
+                        ) : (
+                            <>
+                                <span>{port.name || text("unnamedPort")}</span>
+                                <span>{type?.name || text("unnamedType")}</span>
+                            </>
+                        )}
+                        {note && <small title={note}>{note}</small>}
                     </div>
                 );
             }
@@ -177,6 +189,7 @@ export function ContractNode({
                 <div
                     className="port-row"
                     key={port.id}
+                    data-port-id={port.id}
                     style={{ flexBasis: labelHeight }}
                 >
                     {label}
@@ -201,22 +214,19 @@ export function ContractNode({
     function stopClick(event: MouseEvent) {
         event.stopPropagation();
     }
-    // 临时接口不对应真实模块，不能写入正文。
+    // 虚拟接口沿用固定标题。缩小后只保留名称和排版所需的文字占位。
+    const editable = full && !data.boundary;
+    const title = module.name || text("unnamedNode");
     let comment, content;
-    if (!layout && module.comment.trim()) comment = <p>{module.comment.trim()}</p>;
-    if (layout?.content) {
-        // 只保留等高空壳，父模块继续使用它绘制正文色块。
+    if (editable) {
+        comment = <ModuleText module={module} field="comment" selected={selected} />;
+        content = <ModuleText module={module} field="content" selected={selected} />;
+    } else if (!layout) {
+        if (module.comment.trim()) comment = <p>{module.comment}</p>;
+        if (module.content.trim()) content = <pre className="module-content">{module.content}</pre>;
+    } else if (layout.content) {
         content = <pre className="module-content" style={{ height: layout.content }} />;
-    } else if (!layout && !data.boundary) {
-        content = (
-            <ModuleContent
-                module={module}
-                selected={selected}
-            />
-        );
     }
-    let title = module.name;
-    if (!title) title = text("unnamedNode");
     return (
         <div
             ref={root}
@@ -251,7 +261,7 @@ export function ContractNode({
                         title={title}
                         data-title-space={titleSpace}
                     >
-                        {title}
+                        {editable ? <ModuleText module={module} field="name" selected={selected} /> : title}
                     </strong>
                 </header>
                 {comment}

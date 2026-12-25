@@ -15,11 +15,10 @@ import {
     File,
 } from "lucide-react";
 
-import { Editor } from "../../workspace";
+import { navigate } from "../share/navigation";
 import type { Module } from "../share/document";
 
 import { useDesignText } from "./messages";
-import { canvasId, navigate } from "./navigation";
 import { groupModules } from "./hierarchy";
 import { useTreeRow } from "./treeSelection";
 
@@ -53,8 +52,7 @@ const Branch = memo(function Branch(props: BranchProps) {
     }, [state]);
 
     function locate() {
-        navigate({ fileId, moduleId: module?.id });
-        Editor.open(canvasId);
+        navigate({ kind: "module", id }, fileId);
     }
     function handleToggle() {
         setExpanded(!expanded);

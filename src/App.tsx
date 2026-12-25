@@ -11,6 +11,7 @@ import {
 import "./app/share/document";
 import { useEditShortcuts } from "./app/design";
 import "./app/types";
+import "./app/search";
 import "./app/setting";
 import * as Help from "./app/help";
 import "./App.css";

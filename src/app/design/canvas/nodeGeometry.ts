@@ -1,6 +1,7 @@
 // 模块的最小尺寸包含标题、注释、端口和完整正文，空项不留位置。
 import type {
     Module,
+    DataType,
     Port,
 } from "../../share/document";
 import { geometry } from "../geometry";
@@ -35,13 +36,15 @@ function textWidth(
 }
 
 // 先为有注释的端口预留第一行，其余行由浏览器按实际列宽排版。
-function portColumn(ports: Port[]) {
+function portColumn(ports: Port[], types?: ReadonlyMap<string, DataType>) {
     let width = 0;
     let height = 0;
     for (const port of ports) {
         width = Math.max(
             width,
+            node.minPortWidth,
             textWidth(port.name),
+            textWidth(types?.get(port.typeId)?.name ?? "") + node.typeArrowWidth,
         );
         height += node.rowHeight;
         if (port.comment.trim()) {
@@ -86,9 +89,9 @@ function textBlock(text: string) {
 }
 
 // 父框和普通节点共用标题区及正文区的尺寸，内部模块只占用两者之间的空间。
-export function nodeGeometry(module: Module) {
-    const inputs = portColumn(module.inputs);
-    const outputs = portColumn(module.outputs);
+export function nodeGeometry(module: Module, types?: ReadonlyMap<string, DataType>) {
+    const inputs = portColumn(module.inputs, types);
+    const outputs = portColumn(module.outputs, types);
     const title = textWidth(module.name);
     let columns = inputs.width + outputs.width;
     if (module.inputs.length && module.outputs.length) columns += node.columnGap;

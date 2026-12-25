@@ -52,6 +52,7 @@ export function buildNodes(
         index,
         layout,
         existing,
+        types,
     );
     return view.modules.map((module): ContractNodeType => {
         const id = module.id;

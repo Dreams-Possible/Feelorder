@@ -47,9 +47,9 @@ export function useCompactLayout(id: string, module: Module, parentHeading?: num
     const [last, remember] = useState(() => layouts.get(module));
     const layout = last?.module === module && last.width === width ? last : undefined;
 
-    // 仅展开且有注释的模块需要校正内部原点。滚轮缩放不会触发逻辑尺寸测量。
+    // 注释折行和空注释入口的显隐都会改变父框标题高度。缩放不影响逻辑尺寸。
     useLayoutEffect(() => {
-        if (!parentHeading || !module.comment.trim()) return;
+        if (!parentHeading) return;
         const heading = root.current!.querySelector<HTMLElement>(".module-heading")!;
         const observer = new ResizeObserver(() => {
             const height = heading.offsetHeight;

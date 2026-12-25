@@ -13,6 +13,7 @@ interface Selection {
     modules: string[];
     edge: string | null;
     reveal?: boolean;
+    portId?: string;
 }
 
 // 单击、框选和侧栏定位共用同一份选区。
@@ -27,11 +28,12 @@ export function useSelection(fileId: number, index: ReturnType<typeof indexModul
     useTreeSelection(fileId, index, selection);
     const boxSelecting = useRef(false);
     const selectModules = useCallback(
-        (modules: string[], reveal = true) => {
+        (modules: string[], reveal = true, portId?: string) => {
             setSelection({
                 modules,
                 edge: null,
                 reveal,
+                portId,
             });
         },
         [],
@@ -73,9 +75,10 @@ export function useSelection(fileId: number, index: ReturnType<typeof indexModul
         revealModule(id: string) {
             setSelection((previous) => {
                 if (previous.modules.length !== 1 || previous.modules[0] !== id) return previous;
-                return { ...previous, reveal: true };
+                return { ...previous, portId: undefined, reveal: true };
             });
         },
+        portId: selection.portId,
         modules: selection.modules,
         edge: selection.edge,
         selectModules,

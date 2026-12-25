@@ -27,8 +27,8 @@ export function useTypeView() {
     return useSyncExternalStore(subscribe, () => view);
 }
 
-export function enterType(index: TypeIndex, id: string) {
-    publish({ path: typePath(index, id), selected: id, reveal: { id: "" } });
+export function enterType(index: TypeIndex, id: string, selected = id) {
+    publish({ path: typePath(index, id), selected, reveal: { id: "" } });
 }
 
 // 从树中选到当前层级以外的类型时回到总览定位。画布单击只改变选区。

@@ -45,7 +45,11 @@
     font-size: var(--node-font-size); /* 端口名使用 geometry.node.fontSize，标题和注释各自区分层级。 */
 }
 .contract-node.is-selected {
-    border-color: var(--accent); /* 选中时沿用模块自身的圆角和边框宽度。 */
+    border-color: var(--accent);
+    /* 叠加实色轮廓和浅色外沿，不改变模块尺寸、端口圆心或鼠标命中区。 */
+    box-shadow:
+        0 0 0 var(--selection-extra) var(--accent),
+        0 0 0 var(--selection-halo) color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .contract-node.interface-node {
     border-style: dashed; /* 标明来自上级模块的虚拟接口。 */
@@ -65,13 +69,48 @@
     display: flex; /* 让名称沿标题行起点排列。 */
     align-items: center; /* 标题在固定高度中居中。 */
 }
-.contract-node .module-heading p {
-    margin: 0; /* 注释紧跟标题，保留统一的左侧起点。 */
+/* 输入框按文字宽度展开，标题栏的空白区域留给拖动和双击。 */
+.module-heading .module-name, .module-heading .module-comment {
+    display: block;
+    box-sizing: border-box;
+    field-sizing: content;
+    min-width: 2ch;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    user-select: text;
+    cursor: text;
+    resize: none;
+}
+.module-heading :is(.module-name, .module-comment):hover {
+    background: var(--theme-color-background);
+    box-shadow: 0 0 0 1px var(--theme-color-surface-border);
+}
+.module-heading :is(.module-name, .module-comment):focus {
+    width: 100%;
+    background: var(--theme-color-background);
+    box-shadow: 0 0 0 2px var(--theme-color-background);
+    outline: 1px solid var(--accent);
+    outline-offset: 2px; /* 焦点线在文字外侧，避免压住光标。 */
+}
+.module-heading strong:focus-within {
+    flex: 1;
+    min-width: 0;
+    overflow: visible; /* 让名称输入框的焦点线延伸到标题内边距。 */
+}
+.module-heading :is(.module-name, .module-comment)::placeholder {
+    color: var(--theme-color-text-muted);
+}
+.contract-node .module-heading :is(p, .module-comment) {
+    margin: 0 0 var(--node-text-padding); /* 注释与端口之间保持留白。 */
     color: var(--theme-color-text-muted); /* 次要说明沿用当前主题的辅助文字色。 */
     font-size: var(--node-detail-size); /* 注释比端口名小一级。 */
     line-height: var(--comment-line-height); /* 与 nodeGeometry 分配的注释行高一致。 */
-    padding-bottom: var(--node-text-padding); /* 在最后一行说明与端口之间留出间距。 */
-    white-space: pre-line; /* 保留注释中的主动换行。 */
+    white-space: pre-wrap; /* 保留注释中的空格和主动换行。 */
     overflow-wrap: anywhere; /* 没有空格的长标识符也可以换行。 */
 }
 .contract-node strong {
@@ -104,7 +143,7 @@
 .contract-node .port-row {
     position: relative; /* 原生 Handle 相对该行的外沿和中线定位。 */
     flex: 1 0 auto; /* 每个端口按自身文字排版，均分额外高度。 */
-    padding-block: calc((var(--port-row-height) - var(--comment-line-height)) / 2); /* 无注释时保持原来的单行端口高度。 */
+    padding-block: calc((var(--port-row-height) - 2 * var(--comment-line-height)) / 2); /* 无注释时保持原来的单行端口高度。 */
     display: flex; /* 端口文字与圆点垂直对齐。 */
     align-items: center; /* 对齐 React Flow 的默认 50% 高度。 */
 }
@@ -112,11 +151,74 @@
     padding: 0; /* 没有端口时不在正文上方插入空行。 */
 }
 .contract-node .port-label {
+    width: 100%;
     min-width: 0; /* 文字按所在列的可用宽度换行，不挤占另一列。 */
     line-height: var(--comment-line-height); /* 名称和各行注释使用相同行距。 */
 }
 .contract-node .outputs .port-label {
     text-align: right; /* 输出名和说明都对齐右侧端口。 */
+}
+/* 名称和类型各占固定一行，悬停和编辑时只改变配色，不移动连线。 */
+.port-label .port-name, .port-type select {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: var(--comment-line-height);
+    padding: 0;
+    font: inherit;
+    text-align: inherit;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    text-overflow: ellipsis;
+}
+.port-label .port-name {
+    cursor: text;
+    font-weight: 500;
+    user-select: text;
+}
+.port-label .port-name::placeholder {
+    color: var(--theme-color-text-muted);
+}
+.port-label .port-name:hover, .port-label .port-name:focus {
+    background: var(--theme-color-background);
+    box-shadow: 0 0 0 1px var(--theme-color-surface-border);
+}
+.port-label .port-type {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    color: var(--theme-color-text-muted);
+    font-size: var(--node-detail-size);
+}
+.outputs .port-type {
+    margin-left: auto;
+}
+.port-type select {
+    appearance: none;
+    field-sizing: content;
+    width: auto;
+    max-width: 100%;
+    padding-right: 14px;
+    cursor: pointer;
+}
+.port-type svg {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.port-type:hover, .port-type:focus-within {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border-radius: 3px;
+}
+.port-type option {
+    color: var(--theme-color-text);
+    background: var(--theme-color-background);
 }
 .contract-node .port-label small {
     display: block; /* 注释从名称下方开始。 */
@@ -125,7 +227,12 @@
     color: var(--theme-color-text-muted); /* 降低注释的视觉权重，保留端口名的对比度。 */
     font-size: var(--node-detail-size); /* 两类注释共用字号。 */
 }
-.contract-node .module-content {
+.content-measure {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+}
+.contract-node .module-content, .design-stage .content-measure {
     box-sizing: border-box; /* 紧凑模式下占位高度包含正文的上下留白。 */
     flex-shrink: 0; /* 正文完整铺在所有端口和子模块下方。 */
     white-space: pre-wrap; /* 保留缩进和空行，长行在模块内部折行。 */
@@ -270,9 +377,6 @@
 }
 .design-stage [data-detail="overview"] .contract-node {
     --frame-color: color-mix(in srgb, var(--edge) 40%, var(--theme-color-surface)); /* 轮廓与主题辅助色同源，弱于模块名称。 */
-}
-.design-stage [data-detail="overview"] .contract-node.is-selected {
-    --frame-color: var(--accent); /* 选中项放大或缩小时都保留主题强调色。 */
 }
 .design-stage [data-detail="overview"] .react-flow__node:not(.overview-parent) .contract-node {
     background: color-mix(in srgb, var(--accent) 3%, var(--theme-color-surface)); /* 区分以名称代表的模块和仍展示内部结构的区域。 */
