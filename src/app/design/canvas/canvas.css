@@ -29,7 +29,7 @@
 }
 /* 模块边框与端口定位使用同一尺寸。 */
 .design-stage .react-flow__node-contract {
-    display: grid; /* 模块填满手动尺寸，文字较多时由内容决定最小高度。 */
+    display: grid; /* 模块至少占满估算尺寸，文字换行时自动增高。 */
     grid-template-columns: minmax(0, 1fr); /* 长正文不能撑宽端口列，仍按节点宽度换行。 */
     min-height: min-content; /* 端口注释换行后，让 React Flow 测量能容纳全部文字的实际高度。 */
 }
@@ -37,7 +37,7 @@
     display: flex; /* 标题、端口和正文按内容向下排列。 */
     flex-direction: column; /* 端口换行时把正文推到下方。 */
     box-sizing: border-box; /* 预计算尺寸已包含边框。 */
-    width: 100%; /* 跟随节点水平调整大小。 */
+    width: 100%; /* 填满节点的计算宽度。 */
     background: var(--theme-color-surface); /* 区分模块与背景。 */
     color: var(--theme-color-text); /* 明暗主题沿用主文字色。 */
     border: var(--node-border-width, var(--workspace-card-border)) solid color-mix(in srgb, var(--edge) 70%, var(--theme-color-surface)); /* 边框宽度与 geometry.node.borderWidth 对齐。 */
@@ -47,11 +47,8 @@
 .contract-node.is-selected {
     border-color: var(--accent); /* 选中时沿用模块自身的圆角和边框宽度。 */
 }
-.contract-node .design-resize-zone {
-    opacity: 0; /* 隐藏四角方块和直线描边，保留边角拖动区域及缩放光标。 */
-}
 .contract-node.interface-node {
-    border-style: dashed; /* 标明来自上级封装模块的虚拟接口。 */
+    border-style: dashed; /* 标明来自上级模块的虚拟接口。 */
 }
 .contract-node .module-heading {
     flex-shrink: 0; /* 端口注释增加时保留标题和模块说明的高度。 */
@@ -65,9 +62,8 @@
 }
 .contract-node header {
     height: var(--node-title-height); /* 与 node.titleHeight 一致，注释从标题下方开始。 */
-    display: flex; /* 并排放置模块名称与子图入口。 */
+    display: flex; /* 让名称沿标题行起点排列。 */
     align-items: center; /* 标题在固定高度中居中。 */
-    justify-content: space-between; /* 子图入口保持在标题末尾。 */
 }
 .contract-node .module-heading p {
     margin: 0; /* 注释紧跟标题，保留统一的左侧起点。 */
@@ -89,10 +85,6 @@
 .contract-node .port-label span {
     text-overflow: ellipsis; /* 仅端口名保留原有的省略提示，模块名按可用区域裁切。 */
 }
-.contract-node .subgraph-enter {
-    position: relative; /* 让入口按钮绘制在居中的模块名之上，点击仍可进入子图。 */
-    flex-shrink: 0; /* 优先保留子图入口可操作宽度。 */
-}
 .contract-node .port-columns {
     display: flex; /* 输入靠左，输出靠右。 */
     gap: var(--node-column-gap); /* 两列文字留出 geometry.node.columnGap。 */
@@ -111,7 +103,7 @@
 }
 .contract-node .port-row {
     position: relative; /* 原生 Handle 相对该行的外沿和中线定位。 */
-    flex: 1 0 auto; /* 每个端口按自身文字排版，拉伸时均分额外高度。 */
+    flex: 1 0 auto; /* 每个端口按自身文字排版，均分额外高度。 */
     padding-block: calc((var(--port-row-height) - var(--comment-line-height)) / 2); /* 无注释时保持原来的单行端口高度。 */
     display: flex; /* 端口文字与圆点垂直对齐。 */
     align-items: center; /* 对齐 React Flow 的默认 50% 高度。 */
@@ -147,9 +139,9 @@
 }
 .contract-node .module-content-editor {
     field-sizing: content; /* 输入或自动折行时随正文增高，让画布测量完整内容。 */
-    width: 100%; /* 限定在模块内折行，避免长文本撑破手动设置的宽度。 */
+    width: 100%; /* 限定在模块内折行，避免长文本撑破计算宽度。 */
     border: 0; /* 复用模块自身的外框，避免原生边框改变文字位置。 */
-    resize: none; /* 统一使用画布节点的缩放手柄调整宽度。 */
+    resize: none; /* 正文跟随模块自动排版。 */
     color: inherit; /* 让原生输入文字跟随当前明暗主题。 */
     cursor: text; /* 和用于拖动的模块标题区分开。 */
 }
@@ -173,35 +165,32 @@
 .contract-node .react-flow__handle-right {
     right: calc(var(--node-border-width) / -2); /* 改名导致宽度变化时圆点始终贴住右边框。 */
 }
-.contract-node .react-flow__handle {
-    z-index: 12; /* 端口位于缩放手柄上方，允许从边线开始接线。 */
-}
 .contract-node .react-flow__handle::before {
     content: ""; /* 生成透明连接热区。 */
     position: absolute; /* 热区以端口中心为基准。 */
     inset: -6px; /* 10px 圆点扣除两侧边框后扩为 20px 热区。 */
 }
 /* 父节点只在两侧布置接口，中间由 React Flow 放置子模块。 */
-.contract-node.subgraph-node {
-    background: var(--theme-color-background); /* 让子图内部与普通模块区分开。 */
+.contract-node.has-interior {
+    background: var(--theme-color-background); /* 内部区域与画布底色一致。 */
 }
-.contract-node.subgraph-node .module-heading {
+.contract-node.has-interior .module-heading {
     background: var(--theme-color-surface); /* 标题栏标出可拖动的整组范围。 */
     border-radius: inherit; /* 顶部贴合外框。 */
 }
-.subgraph-node .port-columns {
+.has-interior .port-columns {
     flex-basis: var(--child-height); /* 正文增加行数时不挤占子模块所在的区域。 */
 }
-.subgraph-node .port-columns .inputs {
+.has-interior .port-columns .inputs {
     flex: 0 0 var(--input-width); /* 按输入名称和两端的接线留白确定宽度。 */
     border-right: var(--node-border-width) solid var(--theme-color-surface-border); /* 分隔输入接口与内部节点。 */
 }
-.subgraph-node .port-columns .outputs {
+.has-interior .port-columns .outputs {
     flex: 0 0 var(--output-width); /* 输出端口与外框右侧对齐。 */
     margin-left: auto; /* 无输入时也靠右。 */
     border-left: var(--node-border-width) solid var(--theme-color-surface-border); /* 分隔输出接口与内部节点。 */
 }
-.subgraph-node .port-columns .port-row {
+.has-interior .port-columns .port-row {
     justify-content: center; /* 名称位于内外两个接线点之间。 */
     padding-inline: calc(var(--node-inset) - var(--node-border-width)); /* 内外两侧都要给端口留白。 */
 }
@@ -252,9 +241,6 @@
 .react-flow__node:not(.overview-parent) .contract-node strong[data-title-space="short"] {
     visibility: hidden; /* 尺寸不足时只隐藏名称，保留节点边框、端口和连线。 */
 }
-.design-stage [data-detail]:not([data-detail="full"]) .contract-node header {
-    justify-content: flex-end; /* 名称脱离标题栏后，进入子图按钮仍靠右。 */
-}
 .design-stage [data-detail]:not([data-detail="full"]) .module-heading strong {
     position: absolute; /* 名称独立于节点尺寸测量，缩放不改变文档布局。 */
     inset: 0; /* 普通模块和已归并模块共用整个外框显示名称。 */
@@ -279,7 +265,7 @@
     border-radius: 0.2em; /* 圆角跟随名称字号缩放。 */
 }
 .design-stage [data-detail] .overview-root .module-heading strong {
-    right: 0; /* 最外层名称居中，避开左上角的子图名称。 */
+    right: 0; /* 最外层名称居中，避开左上角的子模块名称。 */
     width: max-content; /* 只为名称着色，不覆盖整条边框。 */
 }
 .design-stage [data-detail="overview"] .contract-node {
@@ -293,9 +279,6 @@
 }
 .design-stage [data-detail="overview"] .module-heading {
     background: transparent; /* 概览名称不再占用独立的标题色块。 */
-}
-.design-stage [data-detail="overview"] .contract-node:not(:hover, :focus-within) .subgraph-enter {
-    opacity: 0; /* 鼠标或键盘进入模块时再显示箭头。 */
 }
 .design-stage [data-detail="overview"] .contract-node:not(:hover, :focus-within) .react-flow__handle {
     border-color: transparent; /* 去掉端口描边，保留原有测量尺寸。 */

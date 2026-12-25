@@ -1,4 +1,4 @@
-// 从当前图向下展开全部层级。只有独立进入的图需要两侧的临时接口。
+// 从当前层向下展开所有模块。独立进入模块时在两侧展示它的临时接口。
 import type {
     Connection,
     Endpoint,
@@ -7,7 +7,7 @@ import type {
 } from "../../share/document";
 import type { indexModules } from "../hierarchy";
 
-// 每份画布分配一对临时编号，避免封装接口和真实模块混淆。
+// 每份画布分配一对临时编号，避免接口和真实模块混淆。
 export interface BoundaryIds {
     input: string;
     output: string;
@@ -26,7 +26,7 @@ export function indexLayout(layout: Layout[]) {
     );
 }
 
-// 左右虚拟模块只存在于当前层的视图中，接口身份来自封装模块自身。
+// 左右虚拟模块只存在于当前层的视图中，接口身份来自当前模块自身。
 export function projectModules(
     index: ReturnType<typeof indexModules>,
     scopeId: string,
@@ -35,15 +35,17 @@ export function projectModules(
         input: string;
         output: string;
     },
+    connections: Connection[],
 ) {
     const children = index.children.get(scopeId) ?? [];
     // React Flow 要求父节点排在子节点之前。按层追加，保留同层文档顺序。
     const modules = [...children];
     const scopes = new Set([scopeId]);
+    // 直通连接可以独立于子模块存在，它也需要为接线留出内部空间。
+    const connected = new Set(connections.map((link) => link.scopeId));
     for (const module of modules) {
-        if (!module.subgraph) continue;
-        scopes.add(module.id);
         const nested = index.children.get(module.id);
+        if (nested || connected.has(module.id)) scopes.add(module.id);
         if (!nested) continue;
         for (const child of nested) modules.push(child);
     }
@@ -68,7 +70,6 @@ export function projectModules(
         outputs: owner.inputs,
         extensions: {},
         parentId: scopeId,
-        subgraph: false,
     };
     const output: Module = {
         id: ids.output,
@@ -79,7 +80,6 @@ export function projectModules(
         outputs: [],
         extensions: {},
         parentId: scopeId,
-        subgraph: false,
     };
     boundaries.set(
         input.id,
@@ -101,7 +101,7 @@ export function projectModules(
     };
 }
 
-// 每条线仍对应一条文档连接。只有本次单独打开的子图使用左右临时端子。
+// 每条线仍对应一条文档连接。只有本次单独打开的模块使用左右临时端子。
 export function projectConnections(
     links: Connection[],
     scopes: ReadonlySet<string>,
@@ -113,7 +113,7 @@ export function projectConnections(
     });
     if (!scopeId) return connections;
     return connections.map((connection) => {
-        // 仍在画面内的封装模块自行承载接口，父图与子图的连线保持独立。
+        // 仍在画面内的模块自行承载接口，内外两侧的连线保持独立。
         if (connection.scopeId !== scopeId) return connection;
         let {
             from,
@@ -149,7 +149,7 @@ export function handleId(
     return id;
 }
 
-// 从手柄朝向确定连线所属图。外侧属于父图，内侧属于模块自己的子图。
+// 从手柄朝向确定连线层级。外侧属于父层，内侧属于模块自身。
 export function resolveHandle(
     module: Module,
     handle: string,
@@ -169,7 +169,7 @@ export function resolveHandle(
     };
 }
 
-// 子图内部的接线落到父模块的接口上，文档中只记录真实的端点编号。
+// 临时接口的接线落到当前模块的端口上，文档中只记录真实的端点编号。
 export function documentEndpoint(
     endpoint: Endpoint,
     scope: string,
@@ -196,12 +196,12 @@ export function portsMatch(
     const target = modules.get(to.moduleId);
     if (!source || !target) return false;
 
-    // 连接必须属于同一张图。封装模块朝内的端口方向与对外声明相反。
+    // 连接必须属于同一层。模块朝内的端口方向与对外声明相反。
     let outputs = source.outputs;
     let inputs = target.inputs;
-    if (source.id === scopeId && source.subgraph) outputs = source.inputs;
+    if (source.id === scopeId) outputs = source.inputs;
     else if (source.parentId !== scopeId) return false;
-    if (target.id === scopeId && target.subgraph) inputs = target.outputs;
+    if (target.id === scopeId) inputs = target.outputs;
     else if (target.parentId !== scopeId) return false;
 
     const output = outputs.find((port) => {

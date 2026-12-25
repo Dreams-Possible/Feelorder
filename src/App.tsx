@@ -10,6 +10,7 @@ import {
 // 各应用使用工作区文档前先注册统一的文件格式。
 import "./app/share/document";
 import { useEditShortcuts } from "./app/design";
+import "./app/types";
 import "./app/setting";
 import * as Help from "./app/help";
 import "./App.css";

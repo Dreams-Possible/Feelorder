@@ -6,14 +6,12 @@ import type {
 } from "react";
 
 import type { Diagram } from "../../share/document";
+import { PropertyWindow } from "../../share/properties/PropertyWindow";
+import { useTextEdit } from "../../share/properties/useTextEdit";
 import { commentConnection } from "../operations/edit";
 import { useDesignText } from "../messages";
-import { useTextEdit } from "../useTextEdit";
 
-import { PropertyWindow } from "./PropertyWindow";
-import { TypeManager } from "./TypeManager";
 import { ModuleForm } from "./ModuleForm";
-import "./properties.css";
 
 // 同一属性窗口内的文字字段按焦点分组，JSON 弹窗只在确认应用时修改文档。
 function PropertyFields(props: { children: ReactNode }) {
@@ -33,12 +31,10 @@ function PropertyFields(props: { children: ReactNode }) {
 }
 
 // 不同种类的对象允许有相同的编号。
-export type Target =
-    | {
-          kind: "module" | "edge";
-          id: string;
-      }
-    | { kind: "types" };
+export interface Target {
+    kind: "module" | "edge";
+    id: string;
+}
 
 // 没有单一目标时保留窗口，清空上一次的属性。
 export function Inspector(props: {
@@ -65,11 +61,8 @@ export function Inspector(props: {
         );
     }
     let content;
-    let key: string = target.kind;
-    if (target.kind === "types") {
-        content = <TypeManager diagram={diagram} />;
-    } else if (target.kind === "module") {
-        const id = target.id;
+    const { id, kind } = target;
+    if (kind === "module") {
         const module = diagram.modules.find((m) => {
             return m.id === id;
         });
@@ -77,7 +70,6 @@ export function Inspector(props: {
         function handleDelete() {
             props.onDelete(id);
         }
-        key += id;
         content = (
             <ModuleForm
                 module={module}
@@ -86,7 +78,6 @@ export function Inspector(props: {
             />
         );
     } else {
-        const id = target.id;
         const link = diagram.connections.find((c) => {
             return c.id === id;
         });
@@ -100,7 +91,6 @@ export function Inspector(props: {
         function handleDelete() {
             props.onRemoveEdge();
         }
-        key += id;
         content = (
             <>
                 <label>
@@ -125,7 +115,7 @@ export function Inspector(props: {
             element={props.panel}
             close={props.onClose}
         >
-            <PropertyFields key={key}>{content}</PropertyFields>
+            <PropertyFields key={kind + id}>{content}</PropertyFields>
         </PropertyWindow>
     );
 }

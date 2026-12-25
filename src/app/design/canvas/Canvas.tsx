@@ -29,6 +29,7 @@ import {
     type ContractNodeType,
 } from "./ContractNode";
 import { ShowContent } from "./ModuleContent";
+import { RequestLayout } from "./useCompactLayout";
 import { useGraph } from "./useGraph";
 import { useOverview } from "./useOverview";
 import { ZoomStyle } from "./ZoomStyle";
@@ -82,14 +83,13 @@ interface CanvasProps {
     onContextMenu: (point: Pick<MouseEvent, "clientX" | "clientY">, targets?: string[]) => void;
     onSelectEdge: (id: string) => void;
     onInspectEdge: (id: string) => void;
-    onInspectModule: (id: string) => void;
     onInterfaceClick: () => void;
     onInterfaces: () => void;
     onFollow: () => void;
     onInvalid: (invalid: boolean) => void;
 }
 
-// 内置控制栏和大纲共用同一视口，子图接口只用来接线和查看父模块。
+// 内置控制栏和大纲共用同一视口，临时接口只用来接线和查看父模块。
 export function Canvas(props: CanvasProps) {
     const { theme } = useTheme();
     const canvasId = useId();
@@ -100,7 +100,6 @@ export function Canvas(props: CanvasProps) {
         props.index,
         props.scope,
         props.selection,
-        props.onEnter,
         props.onSelectEdge,
     );
     const {
@@ -167,7 +166,7 @@ export function Canvas(props: CanvasProps) {
     return (
         <ShowContent.Provider value={level === "full"}>
             <ZoomStyle canvasId={canvasId} />
-            {canvas}
+            <RequestLayout.Provider value={graph.requestLayout}>{canvas}</RequestLayout.Provider>
         </ShowContent.Provider>
     );
 }
@@ -194,7 +193,7 @@ function useCanvasEvents(
         onSelectionEnd() {
             latest.current.props.selection.setBoxSelecting(false);
         },
-        // 单击仅改变选区，双击进入子图或查看模块详情。
+        // 单击改变选区，双击进入任意真实模块。
         onNodeClick(event, node) {
             const { props } = latest.current;
             if (node.data.boundary) {
@@ -209,13 +208,11 @@ function useCanvasEvents(
         onNodeDoubleClick(_, node) {
             const { props } = latest.current;
             if (node.data.boundary) props.onInterfaces();
-            else if (node.data.module.subgraph) props.onEnter(node.data.module.id);
-            else props.onInspectModule(node.data.module.id);
+            else props.onEnter(node.data.module.id);
         },
-        // 只把真实模块交给编辑菜单，正文输入区和子图入口保留各自的交互。
+        // 只把真实模块交给编辑菜单，正文输入区保留自己的交互。
         onNodeContextMenu(event, node) {
             if (node.data.boundary || isInputControl(event.target)) return;
-            if (event.target instanceof Element && event.target.closest("button")) return;
             const { props } = latest.current;
             const id = node.data.module.id;
             const selected = props.selection.modules;

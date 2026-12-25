@@ -88,5 +88,6 @@ export function encode(diagram: Diagram): number[] {
         );
         files[`${name}.json`] = encoder.encode(json);
     }
-    return Array.from(zipSync(files));
+    // 所有条目（包括附件）统一使用 ZIP Store。
+    return Array.from(zipSync(files, { level: 0 }));
 }

@@ -4,8 +4,8 @@ import type { Dimensions, Rect, XYPosition } from "@xyflow/react";
 import { WorkError } from "../../../framework/work";
 import { DiagramData, type Diagram } from "../../share/document";
 import { newId } from "../operations/create";
-import { deleteModules, insertModules, typeUsage } from "../operations/edit";
-import { descendants } from "../operations/subgraphs";
+import { deleteModules, insertModules } from "../operations/edit";
+import { descendants } from "../hierarchy";
 
 interface ClipboardData {
     fileId: number;
@@ -22,7 +22,7 @@ DiagramData.subscribe(function clearOnFileChange() {
 
 type BoundsOf = (id: string) => Rect | undefined;
 
-// 只对选区最外层的模块取画布坐标，后代沿用各自子图的坐标，归并隐藏也不丢失。
+// 只对选区最外层的模块取画布坐标，后代沿用各自层级的坐标，归并隐藏也不丢失。
 function captureModules(
     selected: string[],
     boundsOf: BoundsOf,
@@ -30,7 +30,7 @@ function captureModules(
     const file = DiagramData.read();
     if (!file || !selected.length) return;
     const doc = file.data;
-    const included = descendants(doc, selected);
+    const included = descendants(doc.modules, selected);
     const modules = doc.modules.filter((item) => included.has(item.id));
     // 选区中存在已失效的编号时，不能只剪走其中一部分。
     if (modules.length !== included.size) return;
@@ -56,8 +56,8 @@ function captureModules(
         const root = roots.get(item.moduleId);
         if (!root) return item;
         return {
-            moduleId: item.moduleId,
-            position: { x: root.x - left, y: root.y - top },
+            ...item,
+            position: { ...item.position, x: root.x - left, y: root.y - top },
         };
     });
     // 只保留被复制父模块所拥有的连线，包括接口转接和直通线。
@@ -96,17 +96,25 @@ export function pasteModules(
 ): string[] {
     const file = DiagramData.read();
     if (!clipboard || file?.id !== clipboard.fileId) return [];
-    if (scope && !file.data.modules.some((item) => item.id === scope && item.subgraph)) return [];
+    const moduleIds = new Set(file.data.modules.map((item) => item.id));
+    if (scope && !moduleIds.has(scope)) return [];
 
     // 原模块删除或撤销后，端口引用的类型也可能已被移除。
     const types = new Set(file.data.types.map((type) => type.id));
-    for (const id of typeUsage(clipboard.data.modules).keys()) {
-        if (!types.has(id)) return [];
+    for (const module of clipboard.data.modules) {
+        for (const ports of [module.inputs, module.outputs]) {
+            if (ports.some((port) => !types.has(port.typeId))) return [];
+        }
     }
 
     const position = place(clipboard.size);
     const copy = structuredClone(clipboard.data);
-    const ids = new Map(copy.modules.map((module) => [module.id, newId()]));
+    const ids = new Map<string, string>();
+    for (const module of copy.modules) {
+        const id = newId(moduleIds);
+        moduleIds.add(id);
+        ids.set(module.id, id);
+    }
     const roots = new Set<string>();
     for (const module of copy.modules) {
         const parent = ids.get(module.parentId);
@@ -122,8 +130,10 @@ export function pasteModules(
         }
     }
     // 端口编号只在各自的模块内唯一，端点跟随新的模块编号即可。
+    const linkIds = new Set(file.data.connections.map((link) => link.id));
     for (const link of copy.connections) {
-        link.id = newId();
+        link.id = newId(linkIds);
+        linkIds.add(link.id);
         link.scopeId = ids.get(link.scopeId)!;
         link.from = { ...link.from, moduleId: ids.get(link.from.moduleId)! };
         link.to = { ...link.to, moduleId: ids.get(link.to.moduleId)! };

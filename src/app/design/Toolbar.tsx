@@ -1,123 +1,28 @@
 // 面包屑只负责切换层级。常用命令位置固定，低频操作放在更多菜单。
 import {
-    useState,
-    useEffect,
-    useRef,
-    type KeyboardEvent,
-    type ReactNode,
-} from "react";
-import {
     ChevronRight,
-    Ellipsis,
     Plus,
     SlidersHorizontal,
-    Shapes,
 } from "lucide-react";
 
 import type { Module } from "../share/document";
+import { Dropdown } from "../share/Dropdown";
 
 import { useDesignText } from "./messages";
 
 interface ToolbarProps {
     trail: Module[];
-    canWrap: boolean;
-    group?: Module;
+    selectedModuleId?: string;
     canInspect: boolean;
     canDelete: boolean;
     onEnter: (id: string) => void;
     onAdd: () => void;
-    onTypes: () => void;
     onProperties: () => void;
-    onWrap: () => void;
-    onUnwrap: () => void;
     onInterfaces: () => void;
     onDelete: () => void;
 }
 
-// 菜单打开期间才监听外部点击，关闭后释放监听。
-function Dropdown(props: {
-    label: string;
-    children: ReactNode;
-}) {
-    const [
-        open,
-        setOpen,
-    ] = useState(false);
-    const container = useRef<HTMLDivElement>(null);
-    const button = useRef<HTMLButtonElement>(null);
-    function close() {
-        setOpen(false);
-    }
-    function toggle() {
-        setOpen(!open);
-    }
-    useEffect(
-        () => {
-            if (!open) return;
-            function handleOutside(event: Event) {
-                if (event.target instanceof Node && !container.current?.contains(event.target))
-                    close();
-            }
-            document.addEventListener(
-                "pointerdown",
-                handleOutside,
-                true,
-            );
-            document.addEventListener(
-                "focusin",
-                handleOutside,
-            );
-            return function release() {
-                document.removeEventListener(
-                    "pointerdown",
-                    handleOutside,
-                    true,
-                );
-                document.removeEventListener(
-                    "focusin",
-                    handleOutside,
-                );
-            };
-        },
-        [open],
-    );
-    function handleKey(event: KeyboardEvent) {
-        if (event.key === "Escape") {
-            close();
-            button.current?.focus();
-        }
-    }
-    let menu;
-    if (open)
-        menu = (
-            <div
-                className="design-dropdown"
-                onClick={close}
-            >
-                {props.children}
-            </div>
-        );
-    return (
-        <div
-            className="design-popover"
-            ref={container}
-            onKeyDown={handleKey}
-        >
-            <button
-                ref={button}
-                title={props.label}
-                aria-label={props.label}
-                aria-expanded={open}
-                onClick={toggle}
-            >
-                <Ellipsis size={16} />
-            </button>
-            {menu}
-        </div>
-    );
-}
-
-// 固定常用入口，仅在选中对应目标后允许执行封装和删除。
+// 任何选中的单个模块都能进入，当前层的接口仍可单独编辑。
 export function Toolbar(props: ToolbarProps) {
     const text = useDesignText();
     function handleRoot() {
@@ -157,12 +62,12 @@ export function Toolbar(props: ToolbarProps) {
         );
         interfaces = <button onClick={props.onInterfaces}>{text("interfaces")}</button>;
     }
-    if (props.group) {
-        const id = props.group.id;
+    if (props.selectedModuleId) {
+        const id = props.selectedModuleId;
         function handleEnter() {
             props.onEnter(id);
         }
-        enter = <button onClick={handleEnter}>{text("enterSubgraph")}</button>;
+        enter = <button onClick={handleEnter}>{text("enterModule")}</button>;
     }
     return (
         <div className="design-toolbar">
@@ -194,28 +99,9 @@ export function Toolbar(props: ToolbarProps) {
                 >
                     <SlidersHorizontal size={16} />
                 </button>
-                <button
-                    onClick={props.onTypes}
-                    title={text("types")}
-                    aria-label={text("types")}
-                >
-                    <Shapes size={16} />
-                </button>
                 <Dropdown label={text("more")}>
                     {enter}
                     {interfaces}
-                    <button
-                        disabled={!props.canWrap}
-                        onClick={props.onWrap}
-                    >
-                        {text("wrap")}
-                    </button>
-                    <button
-                        disabled={!props.group}
-                        onClick={props.onUnwrap}
-                    >
-                        {text("unwrap")}
-                    </button>
                     <button
                         className="design-danger"
                         disabled={!props.canDelete}

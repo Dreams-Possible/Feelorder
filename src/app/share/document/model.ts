@@ -8,9 +8,10 @@ interface Extensions {
     [key: string]: JsonValue;
 }
 
-// 数据类型用编号参与匹配，颜色只影响显示。
+// parentId 只表示包含关系，端口始终按引用的类型编号匹配。
 export interface DataType {
     id: string;
+    parentId: string;
     name: string;
     color: string;
     extensions: Extensions;
@@ -29,6 +30,7 @@ export interface Port {
 // 模块平铺保存，parentId 为空表示属于根图。
 export interface Module {
     id: string;
+    parentId: string;
     name: string;
     comment: string;
     // 模块的纯文本正文，与用途说明分开保存。
@@ -36,8 +38,6 @@ export interface Module {
     inputs: Port[];
     outputs: Port[];
     extensions: Extensions;
-    parentId: string;
-    subgraph: boolean;
 }
 
 // 连接端点通过模块和端口两个编号定位。

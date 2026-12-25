@@ -9,12 +9,10 @@ import {
 import {
     Handle,
     Position,
-    NodeResizer,
     useStore,
     useUpdateNodeInternals,
     type Node,
     type NodeProps,
-    type ResizeParams,
 } from "@xyflow/react";
 
 import type {
@@ -35,7 +33,7 @@ import type {
 import {
     handleId,
     type Position as Point,
-} from "./subgraphView";
+} from "./moduleView";
 
 // 画布节点携带模块声明及类型目录，用于显示端口类型名称。
 export type ContractNodeType = Node<
@@ -48,13 +46,7 @@ export type ContractNodeType = Node<
         >;
         childArea?: ContentArea;
         origin?: Point;
-        resizable?: boolean;
         boundary?: "input" | "output";
-        onEnter: (id: string) => void;
-        onResizeEnd: (
-            id: string,
-            size: ResizeParams,
-        ) => void;
     },
     "contract"
 >;
@@ -81,7 +73,8 @@ export function ContractNode({
         types,
         minimum,
     } = data;
-    const { root, layout } = useCompactLayout(id, module);
+    const expanded = Boolean(data.childArea);
+    const { root, layout } = useCompactLayout(id, module, expanded ? minimum.headingHeight : undefined);
 
     // 复用 React Flow 测得的尺寸。只订阅空间等级，跨过阈值时才更新名称显隐。
     const titleSpace = useStore(function checkTitleSpace(state) {
@@ -91,16 +84,17 @@ export function ContractNode({
         if ((height ?? minimum.height) * zoom < geometry.node.minTitleHeight) return "short";
     });
 
-    // 即使外框大小不变，端口增删和封装接口列宽变化也需要重新定位接线。
+    // 即使外框大小不变，端口增删和内侧手柄显隐也需要重新定位接线。
     const updateNodeInternals = useUpdateNodeInternals();
     const portLayout = useMemo(() => JSON.stringify([
+        expanded,
         minimum.inputWidth,
         minimum.outputWidth,
         minimum.headingHeight,
         minimum.contentHeight,
         module.inputs.map(portRow),
         module.outputs.map(portRow),
-    ]), [minimum, module.inputs, module.outputs]);
+    ]), [expanded, minimum, module.inputs, module.outputs]);
     const previous = useRef(portLayout);
     useLayoutEffect(
         () => {
@@ -116,7 +110,7 @@ export function ContractNode({
     );
 
     let className = "contract-node";
-    if (module.subgraph) className += " subgraph-node";
+    if (expanded) className += " has-interior";
     else if (!module.inputs.length && !module.outputs.length) className += " no-ports";
     if (selected) className += " is-selected";
     if (data.boundary) className += " interface-node interface-" + data.boundary;
@@ -162,9 +156,9 @@ export function ContractNode({
                     type,
                 ),
             };
-            // 父图接外侧，子图接内侧。两段线可以独立选择和删除。
+            // 父层接外侧，模块内部接内侧。两段线可以独立选择和删除。
             let inner;
-            if (module.subgraph) {
+            if (expanded) {
                 inner = (
                     <Handle
                         id={handleId(
@@ -203,48 +197,11 @@ export function ContractNode({
 
         return <div className={direction}>{ports.map(renderPort)}</div>;
     }
-    // 操作端口或进入子图时不弹出模块属性。
+    // 操作端口时保留模块选择。
     function stopClick(event: MouseEvent) {
         event.stopPropagation();
     }
-    // 进入当前模块封装的内部图。
-    function handleEnter(event: MouseEvent) {
-        stopClick(event);
-        data.onEnter(module.id);
-    }
-    // 拉伸左边或上边时，一并交出左上角的新位置。
-    function handleResizeEnd(
-        _: unknown,
-        size: ResizeParams,
-    ) {
-        data.onResizeEnd(
-            module.id,
-            size,
-        );
-    }
-    let resizer, enter;
-    if (data.resizable)
-        resizer = (
-            <NodeResizer
-                onResizeEnd={handleResizeEnd}
-                minWidth={minimum.width}
-                minHeight={minimum.height}
-                handleClassName="design-resize-zone"
-                lineClassName="design-resize-zone"
-            />
-        );
-    if (module.subgraph)
-        enter = (
-            <button
-                className="subgraph-enter nodrag nopan"
-                title={text("enterSubgraph")}
-                aria-label={text("enterSubgraph")}
-                onClick={handleEnter}
-            >
-                ↗
-            </button>
-        );
-    // 子图的临时接口不对应真实模块，不能写入正文。
+    // 临时接口不对应真实模块，不能写入正文。
     let comment, content;
     if (!layout && module.comment.trim()) comment = <p>{module.comment.trim()}</p>;
     if (layout?.content) {
@@ -285,7 +242,6 @@ export function ContractNode({
                 } as CSSProperties
             }
         >
-            {resizer}
             <div
                 className="module-heading"
                 title={module.comment}
@@ -297,7 +253,6 @@ export function ContractNode({
                     >
                         {title}
                     </strong>
-                    {enter}
                 </header>
                 {comment}
             </div>

@@ -4,19 +4,21 @@ import type {
     Module,
 } from "./model";
 
+const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 // 模块、连接、类型各自使用独立的编号范围，同一模块的输入输出共享编号范围。
 function addId(
     ids: Set<string>,
     id: string,
     path: string,
 ) {
-    if (!id || ids.has(id)) {
-        throw new Error(`${path}.id 为空或重复`);
+    if (ids.has(id)) {
+        throw new Error(`${path}.id 重复`);
     }
     ids.add(id);
 }
 
-// 检查每条记录都有规定的文本字段，不自动补齐缺失值。
+// 只检查明确列出的固定字段。顶层的 parentId 和 scopeId 是仅有的两种空引用。
 function checkFields(
     item: unknown,
     path: string,
@@ -26,8 +28,13 @@ function checkFields(
         throw new Error(`${path} 应为对象`);
     }
     for (const key of keys) {
-        if (typeof Reflect.get(item, key) !== "string") {
+        const value = Reflect.get(item, key);
+        if (typeof value !== "string") {
             throw new Error(`${path}.${key} 应为字符串`);
+        }
+        if ((key === "parentId" || key === "scopeId") && value === "") continue;
+        if ((key === "id" || key.endsWith("Id")) && !uuidV4.test(value)) {
+            throw new Error(`${path}.${key} 应为小写 UUIDv4`);
         }
     }
 }
@@ -61,6 +68,7 @@ function checkFormat(diagram: Diagram) {
             type,
             path,
             "id",
+            "parentId",
             "name",
             "color",
         );
@@ -88,9 +96,6 @@ function checkFormat(diagram: Diagram) {
             module.extensions,
             `${path}.extensions`,
         );
-        if (typeof module.subgraph !== "boolean") {
-            throw new Error(`${path}.subgraph 应为布尔值`);
-        }
         for (const direction of ["inputs", "outputs"] as const) {
             const ports = module[direction];
             if (!Array.isArray(ports)) {
@@ -147,32 +152,41 @@ function checkFormat(diagram: Diagram) {
             path,
             "moduleId",
         );
+        checkFields(entry.position, `${path}.position`);
         for (const axis of ["x", "y"] as const) {
-            if (!Number.isFinite(entry.position?.[axis])) {
+            if (!Number.isFinite(entry.position[axis])) {
                 throw new Error(`${path}.position.${axis} 应为有限数值`);
             }
         }
     }
 }
 
-// 沿父级逐层检查封装关系，遇到已验证的父链即可结束。
-function checkParents(
-    diagram: Diagram,
-    modules: Map<string, Module>,
+// 类型和模块各自形成一组树，允许子项先出现。沿父级迭代检查，复用已验证的父链。
+function checkHierarchy<T extends { id: string; parentId: string }>(
+    items: T[],
+    name: "modules" | "types",
 ) {
+    const path = `${name}.json.${name}`;
+    const byId = new Map<string, T>();
+    for (const [index, item] of items.entries()) {
+        if (byId.has(item.id)) {
+            throw new Error(`${path}[${index}].id 重复`);
+        }
+        byId.set(item.id, item);
+    }
     const checked = new Set<string>();
-    for (const [index, module] of diagram.modules.entries()) {
-        const path = `modules.json.modules[${index}].parentId`;
+    for (const item of items) {
+        if (!item.parentId || checked.has(item.id)) continue;
         const chain = new Set<string>();
-        let current = module;
+        let current = item;
         while (current.parentId && !checked.has(current.id)) {
-            if (chain.has(current.id)) {
-                throw new Error(`${path} 存在循环封装`);
-            }
             chain.add(current.id);
-            const parent = modules.get(current.parentId);
-            if (!parent?.subgraph) {
-                throw new Error(`${path} 的上级 ${current.parentId} 不是有效的封装模块`);
+            const parent = byId.get(current.parentId);
+            if (!parent) {
+                throw new Error(`${path}[${items.indexOf(current)}].parentId 引用了不存在的上级 ${current.parentId}`);
+            }
+            if (chain.has(parent.id)) {
+                throw new Error(`${path}[${items.indexOf(current)}].parentId 存在循环包含`);
             }
             current = parent;
         }
@@ -180,6 +194,7 @@ function checkParents(
             checked.add(id);
         }
     }
+    return byId;
 }
 
 // 连接必须留在所属图内。端口类型不匹配允许保留，供编辑时修正。
@@ -195,8 +210,8 @@ function checkConnections(
             link.id,
             path,
         );
-        if (link.scopeId && !modules.get(link.scopeId)?.subgraph) {
-            throw new Error(`${path}.scopeId 引用了不存在的子图`);
+        if (link.scopeId && !modules.has(link.scopeId)) {
+            throw new Error(`${path}.scopeId 引用了不存在的模块`);
         }
         for (const end of ["from", "to"] as const) {
             const endpoint = link[end];
@@ -206,9 +221,9 @@ function checkConnections(
             }
             const boundary = module.id === link.scopeId;
             if (!boundary && module.parentId !== link.scopeId) {
-                throw new Error(`${path}.${end}.moduleId 跨越子图边界`);
+                throw new Error(`${path}.${end}.moduleId 不在连接所属层级内`);
             }
-            // 普通模块从输出发出、由输入接收。封装模块在自身子图内方向相反。
+            // 在模块内部，自身的输入可以直接连到自身输出，不要求存在子模块。
             let ports = module.outputs;
             if ((boundary && end === "from") || (!boundary && end === "to")) {
                 ports = module.inputs;
@@ -241,24 +256,13 @@ function checkLayout(
     }
 }
 
-// 文档结构完整后，按编号检查类型、模块、端口、子图、连接和位置。
+// 文档结构完整后，再检查层级、端口类型、连接和位置。
 export function validate(diagram: Diagram) {
     checkFormat(diagram);
-    const types = new Set<string>();
-    for (const [index, type] of diagram.types.entries()) {
-        addId(
-            types,
-            type.id,
-            `types.json.types[${index}]`,
-        );
-    }
-    const modules = new Map<string, Module>();
+    const types = checkHierarchy(diagram.types, "types");
+    const modules = checkHierarchy(diagram.modules, "modules");
     for (const [index, module] of diagram.modules.entries()) {
         const path = `modules.json.modules[${index}]`;
-        if (!module.id || modules.has(module.id)) {
-            throw new Error(`${path}.id 为空或重复`);
-        }
-        modules.set(module.id, module);
         const ids = new Set<string>();
         for (const direction of ["inputs", "outputs"] as const) {
             for (const [offset, port] of module[direction].entries()) {
@@ -274,10 +278,6 @@ export function validate(diagram: Diagram) {
             }
         }
     }
-    checkParents(
-        diagram,
-        modules,
-    );
     checkConnections(
         diagram,
         modules,

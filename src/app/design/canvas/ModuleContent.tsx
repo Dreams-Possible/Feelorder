@@ -10,7 +10,7 @@ import {
 import type { Module } from "../../share/document";
 import { replaceModule } from "../operations/edit";
 import { useDesignText } from "../messages";
-import { useTextEdit } from "../useTextEdit";
+import { useTextEdit } from "../../share/properties/useTextEdit";
 
 // 共享画布已有的分级结果，避免每个模块都订阅连续缩放事件。
 export const ShowContent = createContext(false);
@@ -70,7 +70,7 @@ function ContentEditor(props: ContentProps) {
         setDraft(undefined);
     }
 
-    // 双击正文时只选词，避免打开属性窗口或进入子图。
+    // 双击正文时只选词，避免进入模块。
     function handleDoubleClick(event: MouseEvent<HTMLTextAreaElement>) {
         event.stopPropagation();
     }

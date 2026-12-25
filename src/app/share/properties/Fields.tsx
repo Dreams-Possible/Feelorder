@@ -6,15 +6,15 @@ import {
     type ChangeEvent,
 } from "react";
 
-import type { Module } from "../../share/document";
-import { useDesignText } from "../messages";
+import type { Module } from "../document";
+import { usePropertyText } from "./messages";
 
 // JSON 草稿只在用户确认后替换扩展字段，输入无效时保留原内容。
 export function Extensions(props: {
     value: Module["extensions"];
     onApply: (value: Module["extensions"]) => void;
 }) {
-    const text = useDesignText();
+    const text = usePropertyText();
     const dialog = useRef<HTMLDialogElement>(null);
     const [
         draft,
@@ -127,8 +127,9 @@ export function Color(props: {
     label: string;
     value: string;
     onChange: (value: string) => void;
+    showHex?: boolean;
 }) {
-    const text = useDesignText();
+    const text = usePropertyText();
     function handleChange(e: ChangeEvent<HTMLInputElement>) {
         props.onChange(e.target.value);
     }
@@ -138,12 +139,13 @@ export function Color(props: {
     return (
         <div className="design-color">
             <label>
-                {props.label}
+                <span>{props.label}</span>
                 <input
                     type="color"
                     value={props.value}
                     onChange={handleChange}
                 />
+                {props.showHex && <code>{props.value.toUpperCase()}</code>}
             </label>
             <button onClick={handleReset}>{text("reset")}</button>
         </div>

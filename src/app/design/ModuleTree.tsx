@@ -73,7 +73,7 @@ const Branch = memo(function Branch(props: BranchProps) {
     }
 
     let Icon = File;
-    if (module) Icon = module.subgraph ? Boxes : Box;
+    if (module) Icon = children ? Boxes : Box;
     let control, content;
     if (children) {
         const Arrow = expanded ? ChevronDown : ChevronRight;

@@ -5,7 +5,7 @@ import {
     type FocusEvent,
 } from "react";
 
-import { DiagramData } from "../share/document";
+import { DiagramData } from "../document";
 
 // 只管理文档历史分组，输入框内的撤销和恢复仍由浏览器处理。
 export function useTextEdit() {

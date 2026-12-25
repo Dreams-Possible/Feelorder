@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 
 // 画布注册、侧栏定位和编辑命令共用同一编辑器编号。
-export const canvasId = "design.canvas";
+export { moduleCanvasId as canvasId } from "../share/editors";
 
 // 定位信息只属于当前文件的视图，不写入文档。
 interface Destination {

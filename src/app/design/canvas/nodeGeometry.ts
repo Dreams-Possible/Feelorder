@@ -5,7 +5,7 @@ import type {
 } from "../../share/document";
 import { geometry } from "../geometry";
 
-import type { Position } from "./subgraphView";
+import type { Position } from "./moduleView";
 
 // 原点用于坐标往返，左上限位防止子节点盖住父框标题和输入接口。
 export interface ContentArea {
@@ -15,6 +15,9 @@ export interface ContentArea {
 }
 
 const node = geometry.node;
+
+// 父模块注释折行时，子模块应从标题区的实际下沿开始排布。
+export const headingHeights = new WeakMap<Module, number>();
 
 // 按中英文字宽估算初始宽度，实际折行由浏览器排版。
 function textWidth(
@@ -86,8 +89,7 @@ function textBlock(text: string) {
 export function nodeGeometry(module: Module) {
     const inputs = portColumn(module.inputs);
     const outputs = portColumn(module.outputs);
-    let title = textWidth(module.name);
-    if (module.subgraph) title += node.enterWidth;
+    const title = textWidth(module.name);
     let columns = inputs.width + outputs.width;
     if (module.inputs.length && module.outputs.length) columns += node.columnGap;
 

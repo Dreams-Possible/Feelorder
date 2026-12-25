@@ -1,20 +1,18 @@
-// 将当前层交给 React Flow 编辑。文档保存模块和坐标，画布保留测量结果和手动尺寸。
+// 将当前层交给 React Flow 编辑。文档保存模块和坐标，画布按内容计算尺寸。
 import {
     useCallback,
     useLayoutEffect,
     useMemo,
+    useRef,
     useState,
 } from "react";
-import { flushSync } from "react-dom";
 import {
     useNodesState,
     useReactFlow,
     type Connection,
-    type Dimensions,
     type Edge,
     type NodeChange,
     type NodeSelectionChange,
-    type ResizeParams,
 } from "@xyflow/react";
 
 import type {
@@ -40,7 +38,7 @@ import {
     portsMatch,
     projectModules,
     resolveHandle,
-} from "./subgraphView";
+} from "./moduleView";
 import type { useSelection } from "./useSelection";
 
 // React Flow 返回相对父框的坐标。保存前去掉标题、接口和负坐标所需的显示偏移。
@@ -59,19 +57,12 @@ function documentPosition(
     };
 }
 
-// 只把用户指定的宽高保留到本次编辑结束。
-type Sizes = Map<
-    string,
-    Dimensions
->;
-
 // 文档和选区决定显示内容，拖动中的坐标由 React Flow 更新。
 export function useGraph(
     diagram: Diagram,
     index: ReturnType<typeof indexModules>,
     scope: string,
     selection: ReturnType<typeof useSelection>,
-    onEnter: (id: string) => void,
     onSelectEdge: (id: string) => void,
 ) {
     const text = useDesignText();
@@ -87,10 +78,6 @@ export function useGraph(
         };
     });
     const [
-        sizes,
-        setSizes,
-    ] = useState<Sizes>(new Map());
-    const [
         nodes,
         setNodes,
         applyChanges,
@@ -105,7 +92,7 @@ export function useGraph(
         changeSelection,
     } = selection;
 
-    // 侧栏和当前子图使用相同的父子关系，左右两侧额外显示封装模块的接口。
+    // 侧栏和画布使用相同的父子关系，进入模块后在两侧显示其接口。
     const view = useMemo(
         () => {
             return projectModules(
@@ -116,6 +103,7 @@ export function useGraph(
                     input,
                     output,
                 },
+                diagram.connections,
             );
         },
         [
@@ -124,6 +112,7 @@ export function useGraph(
             ids,
             input,
             output,
+            diagram.connections,
         ],
     );
     const modules = useMemo(
@@ -143,39 +132,6 @@ export function useGraph(
         [diagram.types],
     );
 
-    // 结束拉伸时保留本次手动大小，只有左上角的移动才会写入文档布局。
-    const onResizeEnd = useCallback(
-        (
-            id: string,
-            size: ResizeParams,
-        ) => {
-            setSizes(function remember(previous) {
-                const next = new Map(previous);
-                next.set(
-                    id,
-                    {
-                        width: size.width,
-                        height: size.height,
-                    },
-                );
-                return next;
-            });
-            const positions = new Map<
-                string,
-                Layout["position"]
-            >();
-            positions.set(
-                id,
-                documentPosition(
-                    size,
-                    getNode(encodeURIComponent(id)),
-                ),
-            );
-            moveModules(positions);
-        },
-        [getNode],
-    );
-
     // 文档更新或切层时同步节点内容，沿用库在当前节点上记录的真实尺寸。
     const syncNodes = useCallback(
         () => {
@@ -185,10 +141,7 @@ export function useGraph(
                     view,
                     index,
                     diagram.layout,
-                    sizes,
                     types,
-                    onEnter,
-                    onResizeEnd,
                 );
             });
         },
@@ -196,18 +149,29 @@ export function useGraph(
             view,
             index,
             diagram.layout,
-            sizes,
             types,
-            onEnter,
-            onResizeEnd,
             setNodes,
         ],
     );
 
-    useLayoutEffect(
-        syncNodes,
-        [syncNodes],
-    );
+    // 同一帧内的标题、端口和正文测量只重排一次，避免在观察尺寸时再次撑开父框。
+    const latestLayout = useRef(syncNodes);
+    const frame = useRef(0);
+    const requestLayout = useCallback(() => {
+        if (frame.current) return;
+        frame.current = requestAnimationFrame(() => {
+            frame.current = 0;
+            latestLayout.current();
+        });
+    }, []);
+    useLayoutEffect(() => {
+        latestLayout.current = syncNodes;
+        syncNodes();
+        return () => {
+            cancelAnimationFrame(frame.current);
+            frame.current = 0;
+        };
+    }, [syncNodes]);
 
     // 选区独立于布局。切层或新增模块时，等相应节点创建后再同步侧栏和画布的选择。
     useLayoutEffect(
@@ -253,7 +217,6 @@ export function useGraph(
     function handleNodesChange(changes: NodeChange<ContractNodeType>[]) {
         // 选区与文档只使用文件中的原始编号。
         const selectedChanges: NodeSelectionChange[] = [];
-        let resizing = false;
         let measured = false;
         const positions = new Map<
             string,
@@ -266,8 +229,7 @@ export function useGraph(
                     id: decodeURIComponent(item.id),
                 });
             } else if (item.type === "dimensions") {
-                if (item.resizing) resizing = true;
-                if (item.resizing === undefined) measured = true;
+                measured = true;
             } else if (item.type === "position" && item.dragging === false && item.position) {
                 positions.set(
                     decodeURIComponent(item.id),
@@ -284,16 +246,9 @@ export function useGraph(
             changes = changes.filter((item) => item.type !== "select");
             if (!changes.length) return;
         }
-        // 拉伸时在本次鼠标事件内完成尺寸更新，避免在浏览器测量上一帧时再次改动宽高。
-        if (resizing) {
-            flushSync(() => {
-                applyChanges(changes);
-            });
-            return;
-        }
         applyChanges(changes);
-        // 用 React Flow 本次测得的高度更新父框和左右端子，不写入用户的尺寸设置。
-        if (measured && (scope || view.scopes.size > 1)) syncNodes();
+        // 实测的换行高度仅用于更新父框和左右端子。
+        if (measured && (scope || view.scopes.size > 1)) requestLayout();
         moveModules(positions);
     }
 
@@ -311,7 +266,7 @@ export function useGraph(
             target,
             link.targetHandle,
         );
-        // 同屏展示不改变作用域，不能跳过封装接口直接接到其他层。
+        // 同屏展示不改变作用域，不能跳过模块接口直接接到其他层。
         if (from.scope !== to.scope) return;
         if (!portsMatch(
             modules,
@@ -331,7 +286,7 @@ export function useGraph(
         return endpoints(link) !== undefined;
     }
 
-    // 在修改文档前把子图两侧的接口还原到封装模块。
+    // 在修改文档前把两侧的临时接口还原到当前模块。
     function connect(link: Connection) {
         const pair = endpoints(link);
         if (!pair) return;
@@ -352,6 +307,7 @@ export function useGraph(
     return {
         nodes,
         edges,
+        requestLayout,
         handleNodesChange,
         canConnect,
         connect,

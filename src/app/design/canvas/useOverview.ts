@@ -35,7 +35,7 @@ function groupZooms(
         const node = nodes[i];
         if (!node.parentId) continue;
         let limit = readableZoom(node);
-        if (node.selected || node.dragging || node.resizing || selectedEndpoints.has(node.id)) {
+        if (node.selected || node.dragging || selectedEndpoints.has(node.id)) {
             limit = 0;
         }
         const parentLimit = Math.min(
@@ -113,8 +113,9 @@ export function useOverview(
                     };
                 }
 
-                // 收起时用父框居中显示组名，展开时将组名移到上方，避免遮挡内部模块。
-                if (!expanded.has(node.id)) return node;
+                // 只有直通线的模块没有子项归并阈值，名称同样外置，避免遮挡内侧接线。
+                const collapsed = limits?.has(node.id) && !expanded.has(node.id);
+                if (!node.data.childArea || collapsed) return node;
                 let className = "overview-parent";
                 if (!node.parentId) className += " overview-root";
                 return {

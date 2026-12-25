@@ -18,7 +18,7 @@ import { useDesignText } from "../messages";
 import {
     Color,
     Extensions,
-} from "./Fields";
+} from "../../share/properties/Fields";
 
 // 每组只修改模块一侧的端口。
 interface PortsProps {

@@ -1,55 +1,17 @@
-// 将文档中平铺的模块按所属子图分组，不改变文件中的排列顺序。
 import type { Module } from "../share/document";
+import { groupChildren, indexHierarchy, pathTo } from "../share/hierarchy";
 
-// 空字符串对应根图，其他键对应封装模块的编号。
-export function groupModules(modules: Module[]) {
-    const groups = new Map<
-        string,
-        Module[]
-    >();
-    for (const module of modules) {
-        let children = groups.get(module.parentId);
-        if (!children) {
-            children = [];
-            groups.set(
-                module.parentId,
-                children,
-            );
-        }
-        children.push(module);
+export const groupModules = groupChildren<Module>;
+export const indexModules = indexHierarchy<Module>;
+export const scopeTrail = pathTo<Module>;
+
+// 复制和删除都包含选中的模块及其全部后代。遍历 Set 时新增的子模块也会被访问。
+export function descendants(modules: Module[], ids: string[]) {
+    const children = groupModules(modules);
+    const included = new Set(ids);
+    for (const id of included) {
+        if (!id) continue;
+        for (const child of children.get(id) ?? []) included.add(child.id);
     }
-    return groups;
-}
-
-// 模块名称、父链和直属子模块都按同一份文档查找。
-export function indexModules(modules: Module[]) {
-    const byId = new Map(
-        modules.map((module) => {
-            return [
-                module.id,
-                module,
-            ];
-        }),
-    );
-    return {
-        byId,
-        children: groupModules(modules),
-    };
-}
-
-// 导航只沿当前父链查索引，工作量与层级深度相关。
-export function scopeTrail(
-    index: ReturnType<typeof indexModules>,
-    scopeId: string,
-): Module[] {
-    const trail: Module[] = [],
-        seen = new Set<string>();
-    for (let id = scopeId; id;) {
-        const module = index.byId.get(id);
-        if (!module || seen.has(id)) break;
-        seen.add(id);
-        trail.push(module);
-        id = module.parentId;
-    }
-    return trail.reverse();
+    return included;
 }

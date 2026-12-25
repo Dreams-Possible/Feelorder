@@ -1,0 +1,287 @@
+/* 卡片只取类型色作为强调色。深色主题提高线条对比度，不更改文档颜色。 */
+.type-page, .type-sidebar {
+    --type-stroke: #c3ccd9;
+    --type-text: #182438;
+    --type-mid: #586a80;
+    --type-dot: #d5dce5;
+    --type-line: #acb9c8;
+    --type-paper: #fff;
+    color: var(--type-text);
+}
+:root[data-theme="dark"] :is(.type-page, .type-sidebar) {
+    --type-stroke: #48515d;
+    --type-text: #e5e9ef;
+    --type-mid: #a5b1bf;
+    --type-dot: #3b4149;
+    --type-line: #637181;
+    --type-paper: #191b20;
+}
+.type-row, .type-card, .type-attribute span {
+    --type-ink: var(--type-color);
+}
+:root[data-theme="dark"] :is(.type-row, .type-card, .type-attribute span) {
+    --type-ink: color-mix(in srgb, var(--type-color) 66%, white);
+}
+.type-sidebar {
+    padding: 0 8px 14px;
+}
+.type-sidebar h2 {
+    margin: 0;
+    line-height: 37px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.type-row {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    height: 26px;
+    border-radius: 4px;
+}
+.type-row button, .type-controls button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+}
+.type-row svg, .type-band svg {
+    flex-shrink: 0;
+}
+.type-row .type-name {
+    grid-column: 2;
+    justify-content: flex-start;
+    gap: 7px;
+    padding-left: 2px;
+}
+.type-row:hover, .type-controls button:hover {
+    background: var(--theme-color-status-hover);
+}
+.type-row[data-selected="true"] {
+    background: color-mix(in srgb, var(--theme-color-accent) 14%, var(--theme-color-surface));
+    font-weight: 600;
+}
+.type-page .design-toolbar {
+    height: 36px;
+    padding-inline: 7px 9px;
+}
+.type-page .design-toolbar nav {
+    overflow: auto;
+    scrollbar-width: thin;
+}
+.type-page .design-toolbar nav button:last-child {
+    font-weight: 600;
+}
+.type-page .design-actions button[aria-pressed="true"] {
+    background: var(--theme-color-menu-hover);
+    color: var(--theme-color-accent);
+}
+
+/* 层级框的标题与分支线尺寸来自同一个布局结果，隐藏注释时保持节点位置。 */
+.type-page .react-flow__node-typeCard {
+    border: none;
+    box-shadow: none;
+    border-radius: 9px;
+    pointer-events: all;
+    cursor: default;
+}
+.type-card {
+    box-sizing: border-box;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--type-paper);
+    border-radius: 9px;
+    box-shadow: inset 0 0 0 1.45px var(--type-stroke);
+    color: var(--type-text);
+}
+.type-card[data-parent="true"] {
+    background: color-mix(in srgb, var(--type-ink) 3%, var(--type-paper));
+    box-shadow: inset 0 0 0 1.4px color-mix(in srgb, var(--type-ink) 37%, var(--type-stroke));
+}
+.type-card[data-selected="true"] {
+    box-shadow: inset 0 0 0 2px var(--theme-color-accent), 0 0 0 3px color-mix(in srgb, var(--theme-color-accent) 10%, transparent);
+}
+.type-card[data-selected="true"][data-parent="false"] {
+    background: color-mix(in srgb, var(--theme-color-accent) 4%, var(--type-paper));
+}
+.type-band {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px;
+    min-width: 0;
+}
+.type-card[data-parent="true"] .type-band {
+    padding-left: 13px;
+    box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--type-ink) 17%, transparent);
+    background: color-mix(in srgb, var(--type-ink) 6%, transparent);
+    border-radius: 9px 9px 0 0;
+}
+.type-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+    line-height: 1.45;
+}
+.type-label span, .type-label small, .type-band code, .type-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.type-label span {
+    font-size: 17px;
+    font-weight: 500;
+}
+.type-card[data-parent="true"] .type-label span {
+    font-weight: 600;
+    font-size: 18px;
+}
+.type-card[data-root="true"][data-parent="true"] .type-label span {
+    font-size: 19px;
+}
+.type-band code {
+    font: 15px Consolas, "Cascadia Mono", monospace;
+    color: var(--type-mid);
+    max-width: 45%;
+}
+.type-card[data-parent="false"] code {
+    margin-left: auto;
+}
+.type-refs {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    color: var(--type-mid);
+    white-space: nowrap;
+}
+.type-label small {
+    font-size: 13px;
+    color: var(--type-mid);
+}
+.type-page[data-detailed="false"] .type-label small {
+    display: none;
+}
+.type-lines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+}
+.type-lines path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: 1.65;
+    stroke: color-mix(in srgb, var(--type-ink) 55%, var(--type-line));
+}
+.type-lines circle {
+    fill: var(--type-ink);
+}
+.type-controls {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    border: 1px solid var(--theme-color-menu-border);
+    box-shadow: 0 2px 6px rgb(0 15 38 / 7%);
+    background: var(--theme-color-menu);
+    border-radius: 6px;
+    padding: 2px;
+    color: var(--type-text);
+}
+.type-controls button {
+    width: 26px;
+    height: 25px;
+}
+.type-controls span {
+    text-align: center;
+    min-width: 43px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.type-controls button:last-child {
+    border-left: 1px solid var(--theme-color-menu-border);
+}
+.type-page .react-flow__attribution {
+    background: transparent;
+}
+.type-page .react-flow__attribution a {
+    color: var(--type-mid);
+}
+
+/* 属性表单与模块沿用同一个可拖动的浮窗。 */
+.type-form {
+    line-height: 1.45;
+    font-size: 14px;
+}
+.type-form input {
+    margin-top: 6px;
+    height: 35px;
+}
+.type-form .design-color label {
+    display: grid;
+    grid-template-columns: 42px 1fr;
+    align-items: center;
+    column-gap: 8px;
+}
+.type-form .design-color label > span {
+    grid-column: 1 / -1;
+}
+.type-form .design-color input {
+    grid-column: 1;
+}
+.type-form .design-color code {
+    margin-top: 6px;
+}
+.type-form .design-color button {
+    align-self: flex-end;
+    margin-bottom: 12px;
+}
+.type-attribute, .type-attribute span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    min-height: 35px;
+}
+.type-attribute {
+    justify-content: space-between;
+}
+.type-form .design-extensions {
+    margin-top: 12px;
+    border-top: 1px solid var(--theme-color-menu-border);
+    padding-top: 10px;
+}
+.type-fields {
+    background: var(--theme-color-background);
+    border: 1px solid var(--theme-color-menu-border);
+    border-radius: 5px;
+    padding: 0 10px;
+    margin: 6px 0 12px;
+}
+.type-fields > div {
+    display: grid;
+    grid-template-columns: minmax(0, 32%) 1fr;
+    gap: 6px;
+    min-height: 36px;
+    align-items: center;
+    font-size: 13px;
+}
+.type-fields > div + div {
+    border-top: 1px solid var(--theme-color-menu-border);
+}
+.type-fields dt {
+    font: 14px Consolas, monospace;
+}
+.type-fields dd {
+    margin: 0;
+}
+.type-fields dt, .type-form small {
+    color: var(--type-mid);
+}

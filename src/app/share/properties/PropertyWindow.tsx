@@ -10,11 +10,20 @@ import {
     type PointerEvent,
 } from "react";
 
-import { geometry } from "../geometry";
-import { useDesignText } from "../messages";
+import { usePropertyText } from "./messages";
+import "./properties.css";
 
 // 浮窗几何参数统一管理，实际尺寸始终受当前工作区约束。
-const windowSize = geometry.propertyWindow;
+const windowSize = {
+    // 首次打开属性窗时的宽度。
+    preferredWidth: 320,
+    // 手动缩小时保留表单所需的宽度。
+    minWidth: 240,
+    // 手动缩小时保留标题和部分表单的高度。
+    minHeight: 160,
+    // 浮窗与编辑区边缘之间的留白。
+    gap: 12,
+};
 type Rect = {
     x: number;
     y: number;
@@ -29,14 +38,16 @@ type Bounds = {
 };
 export function PropertyWindow({
     children,
+    title,
     element,
     close,
 }: {
     children: ReactNode;
+    title?: string;
     element: RefObject<HTMLElement | null>;
     close: () => void;
 }) {
-    const text = useDesignText();
+    const text = usePropertyText();
 
     const bounds = useRef<Bounds>({
         left: 0,
@@ -206,7 +217,7 @@ export function PropertyWindow({
         )
             return;
         event.preventDefault();
-        // 操作浮窗后将键盘焦点移出画布，避免 Delete 仍然删除模块。
+        // 操作浮窗后将键盘焦点移出画布，避免 Delete 仍然删除选中项。
         event.currentTarget.focus({ preventScroll: true });
         event.currentTarget.setPointerCapture(event.pointerId);
         gesture.current = {
@@ -324,7 +335,7 @@ export function PropertyWindow({
             ref={element}
             className="property-window"
             role="dialog"
-            aria-label={text("properties")}
+            aria-label={title ?? text("properties")}
             style={style}
         >
             <div
@@ -335,7 +346,7 @@ export function PropertyWindow({
                 onPointerUp={end}
                 onPointerCancel={end}
             >
-                <strong>{text("properties")}</strong>
+                <strong>{title ?? text("properties")}</strong>
                 <button
                     aria-label={text("closeProperties")}
                     onClick={close}

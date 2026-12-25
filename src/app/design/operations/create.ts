@@ -3,17 +3,18 @@ import type {
     Module,
     Port,
 } from "../../share/document";
-// 生成独立于用户输入的对象标识。
-export function newId() {
-    return crypto.randomUUID();
-}
+import { newId } from "../../share/document/id";
+
+export { newId };
+
 // 创建带空注释和扩展信息的端口。
 export function createPort(
     name: string,
     typeId: string,
+    used?: ReadonlySet<string>,
 ): Port {
     return {
-        id: newId(),
+        id: newId(used),
         name,
         typeId,
         color: "",
@@ -21,10 +22,10 @@ export function createPort(
         extensions: {},
     };
 }
-// 新增普通模块，用户通过属性面板定义名称和接口。
-export function createModule(name: string): Module {
+// 新增模块，用户通过属性面板定义名称和接口。
+export function createModule(name: string, used?: ReadonlySet<string>): Module {
     return {
-        id: newId(),
+        id: newId(used),
         name,
         comment: "",
         content: "",
@@ -32,6 +33,5 @@ export function createModule(name: string): Module {
         outputs: [],
         extensions: {},
         parentId: "",
-        subgraph: false,
     };
 }

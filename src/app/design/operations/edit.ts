@@ -13,11 +13,7 @@ import {
     createPort,
     newId,
 } from "./create";
-import {
-    descendants,
-    wrapSelection,
-    unwrapModule,
-} from "./subgraphs";
+import { descendants } from "../hierarchy";
 
 // 属性未变化或目标已删除时沿用原数组，避免无效操作占用历史或清空恢复记录。
 function replaceItem<T extends { id: string }>(
@@ -87,10 +83,7 @@ export function insertModules(batch: Pick<Diagram, "modules" | "connections" | "
 // 删除整个选中分支，同时移除所属位置及所有关联连线。
 export function deleteModules(ids: string[]) {
     DiagramData.update(function remove(doc) {
-        const removed = descendants(
-            doc,
-            ids,
-        );
+        const removed = descendants(doc.modules, ids);
         const modules = doc.modules.filter(function keepModule(item) {
             return !removed.has(item.id);
         });
@@ -145,6 +138,7 @@ export function addPort(
     const port = createPort(
         name,
         type.id,
+        new Set([...module.inputs, ...module.outputs].map((item) => item.id)),
     );
     replaceModule({
         ...module,
@@ -176,7 +170,7 @@ export function replacePort(
     );
 }
 
-// 移除端口时同时断开父图和子图内通过它转接的连线。
+// 移除端口时同时断开模块内外通过它转接的连线。
 export function deletePort(
     module: Module,
     id: string,
@@ -211,85 +205,6 @@ export function deletePort(
     });
 }
 
-// 统计整份文档中的端口引用，未打开的子图也参与检查。
-export function typeUsage(modules: Module[]) {
-    const usage = new Map<
-        string,
-        number
-    >();
-    for (const module of modules) {
-        for (const ports of [
-            module.inputs,
-            module.outputs,
-        ]) {
-            for (const port of ports)
-                usage.set(
-                    port.typeId,
-                    (usage.get(port.typeId) ?? 0) + 1,
-                );
-        }
-    }
-    return usage;
-}
-
-// 建立可供端口引用的新类型。
-export function addType(name: string) {
-    const type = {
-        id: newId(),
-        name,
-        color: "",
-        extensions: {},
-    };
-    DiagramData.update(function add(doc) {
-        return {
-            ...doc,
-            types: [
-                ...doc.types,
-                type,
-            ],
-        };
-    });
-    return type.id;
-}
-
-// 修改名称或颜色时保留原有类型编号。
-export function replaceType(
-    type: DataType,
-    textValue?: string,
-) {
-    // 重置已经是默认值的颜色时保留原文档。
-    function replace(doc: Diagram) {
-        const types = replaceItem(
-            doc.types,
-            type,
-        );
-        if (types === doc.types) return doc;
-        return {
-            ...doc,
-            types,
-        };
-    }
-    DiagramData.update(
-        replace,
-        textValue,
-    );
-}
-
-// 已有端口引用的类型不能移除。
-export function deleteType(id: string) {
-    DiagramData.update(function remove(doc) {
-        if (typeUsage(doc.modules).has(id)) return doc;
-        const types = doc.types.filter(function keepType(item) {
-            return item.id !== id;
-        });
-        if (types.length === doc.types.length) return doc;
-        return {
-            ...doc,
-            types,
-        };
-    });
-}
-
 // 批量移除选中连线，不影响端口定义。
 export function deleteConnections(ids: Set<string>) {
     DiagramData.update(function remove(doc: Diagram) {
@@ -304,7 +219,7 @@ export function deleteConnections(ids: Set<string>) {
     });
 }
 
-// 修改连线说明时保留两端及所属子图。
+// 修改连线说明时保留两端及所属层级。
 export function commentConnection(
     id: string,
     comment: string,
@@ -331,61 +246,25 @@ export function commentConnection(
     );
 }
 
-// 跨越接口的连线与封装节点一起提交，避免中间状态出现在侧栏。
-export function groupModulesInScope(
-    ids: string[],
-    scope: string,
-    name: string,
-) {
-    let groupId = "";
-    DiagramData.update(function group(document) {
-        const result = wrapSelection(
-            document,
-            ids,
-            scope,
-            name,
-        );
-        groupId = result.group.id;
-        return result.document;
-    });
-    return groupId;
-}
-
-// 解包只提升直属子模块，嵌套层级仍由文档规则维护。
-export function ungroupModule(id: string) {
-    DiagramData.update(function ungroup(document) {
-        return unwrapModule(
-            document,
-            id,
-        );
-    });
-}
-
 // 两端已换算成文档中的模块和端口编号。
 export function addConnection(
     scopeId: string,
     from: Connection["from"],
     to: Connection["to"],
 ) {
-    const connection = {
-        id: newId(),
-        scopeId,
-        from,
-        to,
-        comment: "",
-    };
     DiagramData.update(function connect(document) {
+        const id = newId(new Set(document.connections.map((item) => item.id)));
         return {
             ...document,
             connections: [
                 ...document.connections,
-                connection,
+                { id, scopeId, from, to, comment: "" },
             ],
         };
     });
 }
 
-// 拖动、多选移动和键盘移动共用一次布局更新，纯尺寸变化不标记文件已修改。
+// 拖动、多选移动和键盘移动共用一次布局更新。
 export function moveModules(
     pending: ReadonlyMap<
         string,
@@ -402,7 +281,7 @@ export function moveModules(
             changed = true;
             return {
                 ...item,
-                position,
+                position: { ...item.position, x: position.x, y: position.y },
             };
         });
         if (!changed) return document;

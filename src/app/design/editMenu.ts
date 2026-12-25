@@ -5,6 +5,7 @@ import type { XYPosition } from "@xyflow/react";
 import { useShortcut } from "../../framework/shortcut";
 import { ContextMenu, Editor, FrontWindow, type MenuItem } from "../../workspace";
 import { DiagramData } from "../share/document";
+import { typeCanvasId } from "../share/editors";
 import { canvasId } from "./navigation";
 
 // 当前画布在挂载时提供操作，关闭时由 React 释放引用。
@@ -12,6 +13,7 @@ interface CanvasCommands {
     fileId: number;
     scope: string;
     selected: string[];
+    enter: (id: string) => void;
     cut: () => void;
     copy: () => void;
     paste: (position?: XYPosition) => void;
@@ -20,9 +22,14 @@ interface CanvasCommands {
 export const canvasCommands = createRef<CanvasCommands>();
 
 // 隐藏的编辑器仍然挂载，执行命令时重新检查活动标签、弹窗和文件编号。
+function canEditDocument() {
+    if (FrontWindow.read() || document.querySelector('dialog[open], [aria-modal="true"]')) return false;
+    const { activeEditorId } = Editor.read();
+    return (activeEditorId === canvasId || activeEditorId === typeCanvasId) && !!DiagramData.read();
+}
+
 function activeCanvas() {
-    if (Editor.read().activeEditorId !== canvasId || FrontWindow.read()) return;
-    if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
+    if (Editor.read().activeEditorId !== canvasId || !canEditDocument()) return;
     const current = canvasCommands.current;
     if (current && current.fileId === DiagramData.read()?.id) return current;
 }
@@ -32,6 +39,10 @@ export function isInputControl(target: EventTarget | null): boolean {
     if (!(target instanceof Element)) target = document.activeElement;
     if (target instanceof HTMLElement && target.isContentEditable) return true;
     return target instanceof Element && !!target.closest("input, textarea, select");
+}
+
+function allowHistoryShortcut(event: KeyboardEvent) {
+    return !isInputControl(event.target) && canEditDocument();
 }
 
 function allowEditShortcut(event: KeyboardEvent): boolean {
@@ -53,14 +64,14 @@ const undo = {
     content: "design.undo",
     auxiliaryText: "Ctrl+Z",
     onClick() {
-        if (activeCanvas()) DiagramData.undo();
+        if (canEditDocument()) DiagramData.undo();
     },
 };
 const redo = {
     content: "design.redo",
     auxiliaryText: "Ctrl+Y",
     onClick() {
-        if (activeCanvas()) DiagramData.redo();
+        if (canEditDocument()) DiagramData.redo();
     },
 };
 const cut = {
@@ -96,8 +107,8 @@ export const editMenuItems: MenuItem[] = [undo, redo, cut, copy, paste, selectAl
 
 // 全选只对输入控件放行。欢迎页等非编辑区域也要阻止浏览器选中整个页面。
 export function useEditShortcuts(): void {
-    useShortcut(undo.auxiliaryText, undo.onClick, allowEditShortcut);
-    useShortcut(redo.auxiliaryText, redo.onClick, allowEditShortcut);
+    useShortcut(undo.auxiliaryText, undo.onClick, allowHistoryShortcut);
+    useShortcut(redo.auxiliaryText, redo.onClick, allowHistoryShortcut);
     useShortcut(cut.auxiliaryText, cut.onClick, allowEditShortcut);
     useShortcut(copy.auxiliaryText, copy.onClick, allowEditShortcut);
     useShortcut(paste.auxiliaryText, paste.onClick, allowEditShortcut);
@@ -113,16 +124,22 @@ export function openCanvasMenu(
     const current = activeCanvas();
     if (!current) return;
     const { fileId, scope } = current;
-    const items = targets ? [cut, copy, paste] : [paste, selectAll];
+    const items: MenuItem[] = targets ? [cut, copy, paste] : [paste, selectAll];
+    if (targets?.length === 1) {
+        items.unshift({
+            content: "design.enterModule",
+            onClick: () => current.enter(targets[0]),
+        });
+    }
     ContextMenu.open(point, items.map((item) => ({
         ...item,
-        onClick() {
+        onClick(translate) {
             // 选区或文件改变后，旧菜单不能剪切新的目标。
             const canvas = activeCanvas();
             if (!canvas || canvas.fileId !== fileId || canvas.scope !== scope) return;
             if (targets && canvas.selected !== targets) return;
             if (item === paste) canvas.paste(position);
-            else item.onClick();
+            else item.onClick(translate);
         },
     })));
 }

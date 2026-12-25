@@ -10,6 +10,7 @@ import { geometry } from "../geometry";
 
 import type { ContractNodeType } from "./ContractNode";
 import {
+    headingHeights,
     nodeGeometry,
     type ContentArea,
 } from "./nodeGeometry";
@@ -17,7 +18,7 @@ import {
     indexLayout,
     type Position,
     type projectModules,
-} from "./subgraphView";
+} from "./moduleView";
 
 // 一个模块占用的空间包含它内部所有已展开的图。
 interface Box extends Dimensions {
@@ -95,10 +96,11 @@ function expand(
     bounds: ReturnType<typeof boundsOf>,
     previous: ContentArea | undefined,
 ): Box {
-    const pad = geometry.subgraph.padding + geometry.node.borderWidth;
+    const pad = geometry.nested.padding + geometry.node.borderWidth;
+    const heading = headingHeights.get(module) ?? minimum.headingHeight;
     const inset = {
         x: pad,
-        y: pad + minimum.headingHeight,
+        y: pad + heading,
     };
     let right = pad;
     if (module.inputs.length) inset.x += minimum.inputWidth;
@@ -125,7 +127,7 @@ function expand(
         );
     }
     // 正文从子模块区域下方开始，换行时只向下撑开外框。
-    const childHeight = origin.y - inset.y + bounds.bottom + 2 * geometry.subgraph.padding;
+    const childHeight = origin.y - inset.y + Math.max(0, bounds.bottom) + 2 * geometry.nested.padding;
     return {
         minimum,
         childArea: {
@@ -135,11 +137,11 @@ function expand(
         },
         width: Math.max(
             minimum.width,
-            origin.x + bounds.right + right,
+            origin.x + Math.max(0, bounds.right) + right,
         ),
         height: Math.max(
-            minimum.height,
-            minimum.headingHeight + childHeight + minimum.contentHeight + 2 * geometry.node.borderWidth,
+            minimum.height + heading - minimum.headingHeight,
+            heading + childHeight + minimum.contentHeight + 2 * geometry.node.borderWidth,
         ),
     };
 }
@@ -149,10 +151,6 @@ export function nestedLayout(
     view: ReturnType<typeof projectModules>,
     index: ReturnType<typeof indexModules>,
     layout: Layout[],
-    sizes: ReadonlyMap<
-        string,
-        Dimensions
-    >,
     previous: ReadonlyMap<
         string,
         ContractNodeType
@@ -168,57 +166,25 @@ export function nestedLayout(
         // 移动和测量不改变模块声明，沿用上次的文字和端口尺寸。实际占用高度仍按最新测量计算。
         const prior = previous.get(module.id)?.data;
         const minimum = prior?.module === module ? prior.minimum : nodeGeometry(module);
-        const children = index.children.get(module.id);
-        if (module.subgraph) {
-            let bounds = {
-                left: 0,
-                top: 0,
-                right: geometry.node.minWidth,
-                bottom: geometry.node.rowHeight,
-            };
-            if (children?.length) {
-                bounds = boundsOf(
-                    children,
-                    positions,
-                    boxes,
-                    previous,
-                );
-            }
-            boxes.set(
-                module.id,
-                expand(
-                    module,
-                    minimum,
-                    bounds,
-                    prior?.childArea,
-                ),
-            );
-        } else {
-            const size = sizes.get(module.id);
-            boxes.set(
-                module.id,
-                {
-                    minimum,
-                    width: Math.max(
-                        minimum.width,
-                        size?.width ?? 0,
-                    ),
-                    height: Math.max(
-                        minimum.height,
-                        size?.height ?? 0,
-                    ),
-                },
-            );
+        if (!view.scopes.has(module.id)) {
+            boxes.set(module.id, { minimum, width: minimum.width, height: minimum.height });
+            continue;
         }
+        // 只有直通连接时，也给左右内侧端口之间的连线保留一行。
+        const children = index.children.get(module.id);
+        const bounds = children
+            ? boundsOf(children, positions, boxes, previous)
+            : { left: 0, top: 0, right: geometry.node.minWidth, bottom: geometry.node.rowHeight };
+        boxes.set(module.id, expand(module, minimum, bounds, prior?.childArea));
     }
 
-    // 单独进入子图后，左右端子放在本层全部内容的外侧。
+    // 进入模块后，左右端子放在本层全部内容的外侧。
     if (view.boundaries.size) {
         let bounds = {
             left: 0,
             top: 0,
-            right: geometry.subgraph.emptyWidth,
-            bottom: geometry.subgraph.emptyHeight,
+            right: geometry.nested.emptyWidth,
+            bottom: geometry.nested.emptyHeight,
         };
         if (view.children.length) {
             bounds = boundsOf(
@@ -237,8 +203,8 @@ export function nestedLayout(
                 box,
                 previous.get(id),
             );
-            let x = bounds.right + geometry.subgraph.interfaceGap;
-            if (direction === "input") x = bounds.left - geometry.subgraph.interfaceGap - box.width;
+            let x = bounds.right + geometry.nested.interfaceGap;
+            if (direction === "input") x = bounds.left - geometry.nested.interfaceGap - box.width;
             positions.set(
                 id,
                 {

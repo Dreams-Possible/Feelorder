@@ -63,7 +63,7 @@
     outline: 1px solid var(--accent, var(--theme-color-accent)); /* 用主题强调色标示键盘焦点。 */
     outline-offset: -1px; /* 避免轮廓被父容器裁切。 */
 }
-.design-toolbar, .design-toolbar > *, .design-type-list {
+.design-toolbar, .design-toolbar > * {
     display: flex; /* 将同组命令并排。 */
     align-items: center; /* 垂直对齐图标和文字。 */
     gap: var(--workspace-margin); /* 命令之间保持工作区间距。 */
@@ -128,9 +128,6 @@
         padding-inline: 3px; /* 压缩图标左右留白。 */
     }
 }
-.design-type-list {
-    flex-wrap: wrap; /* 窄面板中的多个类型自动换行。 */
-}
 .design-toolbar button, .property-window button, .contract-node button {
     border: 0; /* 使用悬停背景呈现可操作区域。 */
     background: transparent; /* 普通命令融入所在面板。 */
@@ -139,8 +136,7 @@
     cursor: pointer; /* 标明可点击操作。 */
     color: inherit; /* 使用当前面板文字颜色。 */
 }
-.design-page :is(.design-toolbar, .property-window, .contract-node) button:enabled:hover,
-.design-type-list button[aria-pressed="true"] {
+.design-page :is(.design-toolbar, .property-window, .contract-node) button:enabled:hover {
     background: var(--theme-color-activity-active); /* 选中和悬停采用活动入口反馈。 */
 }
 .design-page button:disabled {

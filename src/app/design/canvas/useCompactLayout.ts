@@ -1,5 +1,6 @@
 // 标题和概览共用真实换行结果。只保留各段高度，画布平移后再次挂载也能复用。
 import {
+    createContext,
     useContext,
     useLayoutEffect,
     useRef,
@@ -9,6 +10,9 @@ import { useStore } from "@xyflow/react";
 
 import type { Module } from "../../share/document";
 import { ShowContent } from "./ModuleContent";
+import { headingHeights } from "./nodeGeometry";
+
+export const RequestLayout = createContext<() => void>(() => {});
 
 interface TextLayout {
     module: Module;
@@ -30,18 +34,32 @@ function labelHeights(root: HTMLElement, column: string) {
     );
 }
 
-// 只在首次展示或内容、宽度变化时排版文字。拉伸过程中沿用真实文字，结束后再测量。
-export function useCompactLayout(id: string, module: Module) {
+// 只在首次展示或内容、宽度变化时排版文字。
+export function useCompactLayout(id: string, module: Module, parentHeading?: number) {
     const root = useRef<HTMLDivElement>(null);
     const full = useContext(ShowContent);
+    const requestLayout = useContext(RequestLayout);
     // 取实际设置的宽度，避免用上一帧测得的整数宽度判断折行。
     const width = useStore((state) => {
         if (full) return;
-        const node = state.nodeLookup.get(id);
-        if (!node?.resizing) return node?.width;
+        return state.nodeLookup.get(id)?.width;
     });
     const [last, remember] = useState(() => layouts.get(module));
     const layout = last?.module === module && last.width === width ? last : undefined;
+
+    // 仅展开且有注释的模块需要校正内部原点。滚轮缩放不会触发逻辑尺寸测量。
+    useLayoutEffect(() => {
+        if (!parentHeading || !module.comment.trim()) return;
+        const heading = root.current!.querySelector<HTMLElement>(".module-heading")!;
+        const observer = new ResizeObserver(() => {
+            const height = heading.offsetHeight;
+            if (!height || height === (headingHeights.get(module) ?? parentHeading)) return;
+            headingHeights.set(module, height);
+            requestLayout();
+        });
+        observer.observe(heading);
+        return () => observer.disconnect();
+    }, [module, parentHeading, requestLayout]);
 
     useLayoutEffect(() => {
         const node = root.current;

@@ -23,7 +23,11 @@ import {
     type Diagram,
 } from "../share/document";
 import { createModule } from "./operations/create";
-import { insertModule } from "./operations/edit";
+import {
+    deleteConnections,
+    deleteModules,
+    insertModule,
+} from "./operations/edit";
 import { copyModules, cutModules, pasteModules } from "./clipboard";
 import { useSelection } from "./canvas/useSelection";
 import { findPlacement } from "./canvas/placement";
@@ -39,7 +43,6 @@ import {
     indexModules,
     scopeTrail,
 } from "./hierarchy";
-import { useCommands } from "./useCommands";
 import { canvasCommands, openCanvasMenu } from "./editMenu";
 import { Toolbar } from "./Toolbar";
 import { useDestination } from "./navigation";
@@ -77,7 +80,7 @@ function Page(props: {
     const [
         mode,
         setMode,
-    ] = useState<"closed" | "follow" | "interfaces" | "types">(
+    ] = useState<"closed" | "follow" | "interfaces">(
         "closed",
     );
     const [
@@ -129,13 +132,13 @@ function Page(props: {
         ],
     );
 
-    // 撤销或恢复后，在画布显示前修正已失效的层级、定位请求和选区。
+    // 删除、撤销或恢复后，在画布显示前修正已失效的层级、定位请求和选区。
     const previousIndex = useRef(index);
     useLayoutEffect(
         function reconcileView() {
-            // 被移除的子图只能沿原文档的父链向上查找，直到仍存在的父层或根图。
+            // 当前模块被移除时沿原文档的父链回退，空模块仍可停留。
             let nextScope = scope;
-            while (nextScope && !index.byId.get(nextScope)?.subgraph) {
+            while (nextScope && !index.byId.has(nextScope)) {
                 nextScope = previousIndex.current.byId.get(nextScope)?.parentId ?? "";
             }
             if (nextScope !== scope) {
@@ -185,12 +188,6 @@ function Page(props: {
             followSelection,
         ],
     );
-    const commands = useCommands(
-        scope,
-        index,
-        selection,
-        enter,
-    );
     const destination = useDestination();
     // 定位完成就清除请求，后续普通操作不改变视口。
     const finishFocus = useCallback(
@@ -230,11 +227,6 @@ function Page(props: {
         selectEdge(id);
         showProperties();
     }
-    // 普通模块双击后显示该模块的属性。
-    function inspectModule(id: string) {
-        selectModules([id]);
-        showProperties();
-    }
     // 关闭面板保留当前选区。
     function closeInspector() {
         setMode("closed");
@@ -243,11 +235,7 @@ function Page(props: {
     function showProperties() {
         setMode("follow");
     }
-    // 类型目录属于整份文件。
-    function editTypes() {
-        setMode("types");
-    }
-    // 从子图内部编辑封装模块的输入和输出。
+    // 进入模块后，可从内部编辑它的输入和输出。
     function editInterfaces() {
         selectModules([]);
         setInvalid(false);
@@ -266,7 +254,7 @@ function Page(props: {
     function add() {
         const stage = container.current;
         if (!stage) return;
-        const module = createModule(text("newModule"));
+        const module = createModule(text("newModule"), new Set(index.byId.keys()));
         const placement = findPlacement(
             flow,
             stage,
@@ -298,6 +286,20 @@ function Page(props: {
         copyModules(selected, boundsOf);
     }
 
+    // 属性窗口也能删除当前层的所属模块，层级回退统一交给 reconcileView。
+    function removeOne(id: string) {
+        deleteModules([id]);
+        selectModules([]);
+    }
+
+    // 删除键和工具栏共用选区，每次只删除一条连线或一组模块。
+    function removeSelected() {
+        if (edge !== null) deleteConnections(new Set([edge]));
+        else if (selected.length) deleteModules(selected);
+        else return;
+        selectModules([]);
+    }
+
     // 沿用添加模块的空位查找，整组移动到当前打开的图中，只选中新副本的最外层。
     function paste(preferred?: XYPosition) {
         const stage = container.current;
@@ -324,6 +326,7 @@ function Page(props: {
         fileId: props.fileId,
         scope,
         selected,
+        enter,
         cut,
         copy,
         paste,
@@ -353,7 +356,7 @@ function Page(props: {
         )
             return;
         event.preventDefault();
-        commands.removeSelected();
+        removeSelected();
     }
     // 点击画布后让删除键作用于当前选区，保留输入控件的焦点。
     function handleFocus(event: PointerEvent<HTMLDivElement>) {
@@ -368,7 +371,6 @@ function Page(props: {
         index,
         scope,
     );
-    let group;
     let target: Target | null = null;
     if (edge !== null)
         target = {
@@ -377,16 +379,14 @@ function Page(props: {
         };
     if (selected.length === 1) {
         const item = index.byId.get(selected[0]);
-        if (item?.subgraph) group = item;
         if (item)
             target = {
                 kind: "module",
                 id: item.id,
             };
     }
+    const selectedModuleId = target?.kind === "module" ? target.id : undefined;
     const canInspect = target !== null;
-
-    if (mode === "types") target = { kind: "types" };
     if (mode === "interfaces" && scope)
         target = {
             kind: "module",
@@ -394,7 +394,9 @@ function Page(props: {
         };
     let notice;
     if (invalid) notice = <span role="alert">{text("invalid")}</span>;
-    else if (!index.children.has(scope)) notice = <span>{text("emptyScope")}</span>;
+    else if (!index.children.has(scope) && !diagram.connections.some((link) => link.scopeId === scope)) {
+        notice = <span>{text("emptyScope")}</span>;
+    }
     let inspector;
     if (mode !== "closed")
         inspector = (
@@ -403,26 +405,22 @@ function Page(props: {
                 target={target}
                 diagram={diagram}
                 onClose={closeInspector}
-                onDelete={commands.removeOne}
-                onRemoveEdge={commands.removeSelected}
+                onDelete={removeOne}
+                onRemoveEdge={removeSelected}
             />
         );
     return (
         <div className="design-page">
             <Toolbar
                 trail={trail}
-                canWrap={commands.canWrap}
-                group={group}
+                selectedModuleId={selectedModuleId}
                 canInspect={canInspect}
                 canDelete={selected.length > 0 || edge !== null}
                 onEnter={enter}
                 onAdd={add}
                 onProperties={showProperties}
-                onTypes={editTypes}
-                onWrap={commands.wrap}
-                onUnwrap={commands.unwrap}
                 onInterfaces={editInterfaces}
-                onDelete={commands.removeSelected}
+                onDelete={removeSelected}
             />
             <div
                 className="design-stage"
@@ -446,7 +444,6 @@ function Page(props: {
                         onContextMenu={handleContextMenu}
                         onSelectEdge={handleSelectEdge}
                         onInspectEdge={inspectEdge}
-                        onInspectModule={inspectModule}
                         onInterfaceClick={handleInterfaceClick}
                         onInterfaces={editInterfaces}
                         onFollow={followSelection}

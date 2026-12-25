@@ -1,9 +1,5 @@
 // 将当前图和全部后代转换为 React Flow 父子节点及默认连线，不写入文档。
-import type {
-    Dimensions,
-    Edge,
-    ResizeParams,
-} from "@xyflow/react";
+import type { Edge } from "@xyflow/react";
 
 import type {
     Diagram,
@@ -20,9 +16,9 @@ import {
     type BoundaryIds,
     type Position,
     type projectModules,
-} from "./subgraphView";
+} from "./moduleView";
 
-// 子图重新排版会产生新的坐标对象，只有位置真的改变才需要刷新节点内容。
+// 模块重新排版会产生新的坐标对象，只有位置真的改变才需要刷新节点内容。
 function samePosition(
     a?: Position,
     b?: Position,
@@ -36,16 +32,7 @@ export function buildNodes(
     view: ReturnType<typeof projectModules>,
     index: ReturnType<typeof indexModules>,
     layout: Diagram["layout"],
-    sizes: ReadonlyMap<
-        string,
-        Dimensions
-    >,
     types: ContractNodeType["data"]["types"],
-    onEnter: (id: string) => void,
-    onResizeEnd: (
-        id: string,
-        size: ResizeParams,
-    ) => void,
 ): ContractNodeType[] {
     const existing = new Map<
         string,
@@ -64,7 +51,6 @@ export function buildNodes(
         view,
         index,
         layout,
-        sizes,
         existing,
     );
     return view.modules.map((module): ContractNodeType => {
@@ -96,14 +82,12 @@ export function buildNodes(
                 ];
             }
         }
-        if (previous?.dragging || previous?.resizing) position = previous.position;
+        if (previous?.dragging) position = previous.position;
         // 位置和外框尺寸可以单独变化。保持其他模块的 data 引用，避免重绘正文和端口。
         const area = size.childArea;
         const reuse = prior?.module === module &&
             prior.types === types &&
             prior.boundary === boundary &&
-            prior.onEnter === onEnter &&
-            prior.onResizeEnd === onResizeEnd &&
             prior.childArea?.height === area?.height &&
             samePosition(prior.childArea?.origin, area?.origin) &&
             samePosition(prior.childArea?.inset, area?.inset) &&
@@ -116,7 +100,7 @@ export function buildNodes(
         ) return previous;
         return {
             ...previous,
-            // React Flow 用编号查找 DOM 元素，外部文件的引号等字符只在这里编码。
+            // 节点与端口均沿用画布编号的编码规则。
             id: encodeURIComponent(id),
             position,
             parentId,
@@ -134,15 +118,12 @@ export function buildNodes(
                 boundary,
                 childArea: area,
                 origin: parent?.origin,
-                resizable: prior?.resizable,
-                onEnter,
-                onResizeEnd,
             },
         };
     });
 }
 
-// 单选普通模块时才显示拉伸手柄。保留其余节点及测量数据，不触发布局计算。
+// 仅切换高亮，保留节点内容及测量数据，不触发布局计算。
 export function selectNodes(
     nodes: ContractNodeType[],
     selected: string[],
@@ -151,16 +132,12 @@ export function selectNodes(
     let next = nodes;
     for (let i = 0; i < nodes.length; i++) {
         const node = nodes[i];
-        const { data } = node;
-        const active = ids.has(data.module.id);
-        const resizable = active && ids.size === 1 && !data.boundary && !data.module.subgraph;
-        const sameHandle = Boolean(data.resizable) === resizable;
-        if (Boolean(node.selected) === active && sameHandle) continue;
+        const active = ids.has(node.data.module.id);
+        if (Boolean(node.selected) === active) continue;
         if (next === nodes) next = nodes.slice();
         next[i] = {
             ...node,
             selected: active,
-            data: sameHandle ? data : { ...data, resizable },
         };
     }
     return next;
@@ -188,7 +165,7 @@ export function buildEdges(
         ids,
     );
     return links.map((link) => {
-        // 连接所属图的封装模块使用朝内手柄，其他端点使用普通手柄。
+        // 连接所在层的父模块使用朝内手柄，其他端点使用普通手柄。
         const edge: Edge = {
             id: link.id,
             source: encodeURIComponent(link.from.moduleId),
@@ -223,7 +200,7 @@ export function buildEdges(
                 },
             },
         };
-        // 子图的直通连接两端都在同一外框内，连线须显示在该框背景上方。
+        // 直通连接两端都在同一外框内，连线须显示在该框背景上方。
         if (link.from.moduleId === link.scopeId && link.to.moduleId === link.scopeId) {
             edge.zIndex = 1;
         }
