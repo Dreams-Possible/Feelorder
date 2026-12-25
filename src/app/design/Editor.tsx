@@ -22,6 +22,8 @@ import {
     DiagramData,
     type Diagram,
 } from "../share/document";
+import { moduleCanvasId } from "../share/editors";
+import { usePropertyAction } from "../share/properties/actions";
 import { createModule } from "./operations/create";
 import {
     deleteConnections,
@@ -387,6 +389,12 @@ function Page(props: {
     }
     const selectedModuleId = target?.kind === "module" ? target.id : undefined;
     const canInspect = target !== null;
+    usePropertyAction(
+        moduleCanvasId,
+        target,
+        showProperties,
+        mode === "closed" ? undefined : closeInspector,
+    );
     if (mode === "interfaces" && scope)
         target = {
             kind: "module",

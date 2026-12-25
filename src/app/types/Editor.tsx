@@ -12,6 +12,9 @@ import {
 import "@xyflow/react/dist/style.css";
 import { ChevronRight, Maximize, Minus, Plus, SlidersHorizontal } from "lucide-react";
 
+import { ContextMenu } from "../../workspace";
+import { typeCanvasId } from "../share/editors";
+import { propertyItem, usePropertyAction } from "../share/properties/actions";
 import { DiagramData, type Diagram } from "../share/document";
 import { Dropdown } from "../share/Dropdown";
 import { PropertyWindow } from "../share/properties/PropertyWindow";
@@ -72,6 +75,15 @@ function TypeCanvas({ diagram }: { diagram: Diagram }) {
     const panel = useRef<HTMLElement>(null);
     const item = index.byId.get(selected);
     const showPanel = !!item && inspect;
+    function closeInspector() {
+        setInspect(false);
+    }
+    usePropertyAction(
+        typeCanvasId,
+        item ? { kind: "type", id: item.id } : null,
+        () => setInspect(true),
+        showPanel ? closeInspector : undefined,
+    );
 
     const { setViewport, viewportInitialized } = useReactFlow<TypeNode>();
     const width = useStore((state) => state.width);
@@ -163,6 +175,11 @@ function TypeCanvas({ diagram }: { diagram: Diagram }) {
                     deleteKeyCode={null}
                     zoomOnDoubleClick={false}
                     onNodeClick={(_, node) => selectType(node.id)}
+                    onNodeContextMenu={(event, node) => {
+                        event.preventDefault();
+                        selectType(node.id);
+                        ContextMenu.open(event, [propertyItem("type", node.id)]);
+                    }}
                     onNodeDoubleClick={(_, node) => enter(node.id)}
                     onPaneClick={() => selectType("")}
                 >
@@ -171,7 +188,7 @@ function TypeCanvas({ diagram }: { diagram: Diagram }) {
                 </ReactFlow>
                 {!nodes.length && <div className="design-notice"><span>{text("empty")}</span></div>}
                 {showPanel && (
-                    <PropertyWindow element={panel} title={text("properties")} close={() => setInspect(false)}>
+                    <PropertyWindow element={panel} title={text("properties")} close={closeInspector}>
                         <TypeForm
                             key={item.id}
                             item={item}

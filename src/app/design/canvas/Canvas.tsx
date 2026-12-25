@@ -19,6 +19,8 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { useTheme } from "../../../framework/theme";
+import { ContextMenu } from "../../../workspace";
+import { propertyItem } from "../../share/properties/actions";
 import type { Diagram } from "../../share/document";
 import type { indexModules } from "../hierarchy";
 import { geometry } from "../geometry";
@@ -231,6 +233,7 @@ function useCanvasEvents(
         onEdgeContextMenu(event, edge) {
             event.preventDefault();
             latest.current.props.onSelectEdge(edge.id);
+            ContextMenu.open(event, [propertyItem("edge", edge.id)]);
         },
         onEdgeDoubleClick(_, edge) {
             latest.current.props.onInspectEdge(edge.id);
