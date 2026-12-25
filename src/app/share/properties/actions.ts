@@ -13,7 +13,7 @@ const active = createRef<{
     fileId: number | undefined;
     target: PropertyTarget | null;
     open: () => void;
-    close?: () => void;
+    toggle: () => void;
 }>();
 
 // 切换标签时后台画布仍挂载，只有前台画布能接收属性命令。
@@ -21,11 +21,11 @@ export function usePropertyAction(
     editorId: string,
     target: PropertyTarget | null,
     open: () => void,
-    close?: () => void,
+    toggle: () => void,
 ) {
     const { activeEditorId } = Editor.useEditors();
     useImperativeHandle(activeEditorId === editorId ? active : null, () => ({
-        editorId, fileId: DiagramData.read()?.id, target, open, close,
+        editorId, fileId: DiagramData.read()?.id, target, open, toggle,
     }));
 }
 
@@ -37,11 +37,9 @@ function currentAction() {
     return action;
 }
 
-// 只在窗口可见时注册关闭操作。即使清空了选区，仍能关闭属性窗或接口编辑窗。
+// 快捷键沿用当前画布的工具栏开关，右键菜单仍只打开指定目标。
 export function toggleProperties() {
-    const action = currentAction();
-    if (action?.close) action.close();
-    else if (action?.target) action.open();
+    currentAction()?.toggle();
 }
 
 // 右键可能先改变选区，执行菜单项时再核对最新选中对象及文档。

@@ -226,7 +226,7 @@ function Page(props: {
     function closeInspector() {
         setMode("closed");
     }
-    // 属性窗口显示单选目标。
+    // 打开后跟随选区，没有单一目标时由属性窗显示选择提示。
     function showProperties() {
         setMode("follow");
     }
@@ -381,12 +381,13 @@ function Page(props: {
             };
     }
     const selectedModuleId = target?.kind === "module" ? target.id : undefined;
-    const canInspect = target !== null;
+    const propertiesOpen = mode !== "closed";
+    const toggleInspector = propertiesOpen ? closeInspector : showProperties;
     usePropertyAction(
         moduleCanvasId,
         target,
         showProperties,
-        mode === "closed" ? undefined : closeInspector,
+        toggleInspector,
     );
     if (mode === "interfaces" && scope)
         target = {
@@ -399,7 +400,7 @@ function Page(props: {
         notice = <span>{text("emptyScope")}</span>;
     }
     let inspector;
-    if (mode !== "closed")
+    if (propertiesOpen)
         inspector = (
             <Inspector
                 panel={panel}
@@ -415,11 +416,11 @@ function Page(props: {
             <Toolbar
                 trail={trail}
                 selectedModuleId={selectedModuleId}
-                canInspect={canInspect}
+                propertiesOpen={propertiesOpen}
                 canDelete={selected.length > 0 || edge !== null}
                 onEnter={enter}
                 onAdd={add}
-                onProperties={showProperties}
+                onToggleProperties={toggleInspector}
                 onInterfaces={editInterfaces}
                 onDelete={removeSelected}
             />

@@ -7,7 +7,7 @@ export const geometry = {
         // 标题和两端口列对齐，文字从外框向内留出 12px。
         inset: 12,
         // 双列之间保留最小阅读间隔。
-        columnGap: 16,
+        columnGap: 18,
         // 标题单独占一行。注释和正文为空时不增加高度。
         titleHeight: 28,
         titleFontSize: 14,
@@ -22,11 +22,15 @@ export const geometry = {
         // 正文默认容纳约 48 个等宽字符，超过后向下换行，不限制行数。
         contentWidth: 384,
         portCommentWidth: 120,
-        // 端口名称与类型各占一行，另留 7px 上下间距。
-        rowHeight: 41,
-        minPortWidth: 76,
-        typeArrowWidth: 16,
-        portPadding: 4,
+        // 名称、类型各占 20px，中间间隔 2px，上下各留 7px。注释按需另占一行。
+        rowHeight: 56,
+        portFieldHeight: 20,
+        portLineGap: 2,
+        // 最窄列仍能放下中英文的未命名提示。
+        minPortWidth: 92,
+        // 类型下拉框左右共留 27px，包含箭头。
+        typePadding: 27,
+        portPadding: 1,
         // 节点挂载前估算中英文名称宽度，不依赖 DOM 测量。
         wideChar: 14,
         narrowChar: 8,

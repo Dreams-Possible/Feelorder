@@ -49,7 +49,7 @@ export function PortFields({ moduleId, direction, port, types }: PortFieldsProps
 
     return (
         <div
-            className="nodrag nopan"
+            className="port-fields nodrag nopan"
             onClick={(event) => event.stopPropagation()}
             onDoubleClick={(event) => event.stopPropagation()}
         >

@@ -115,14 +115,21 @@
 }
 .contract-node strong {
     font-weight: 600; /* 用半粗体突出模块名。 */
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
 }
-.contract-node strong, .contract-node .port-label span {
-    display: block; /* 端口名按所在列计算可用宽度。 */
-    white-space: nowrap; /* 避免换行改变端口垂直位置。 */
-    overflow: hidden; /* 限制长名称进入相邻列。 */
+.design-stage {
+    --port-type-ink: #245994;
+    --port-type-fill: #e8eff9;
+    --port-rule: #dbe1e9;
+    --port-note: #586779;
 }
-.contract-node .port-label span {
-    text-overflow: ellipsis; /* 仅端口名保留原有的省略提示，模块名按可用区域裁切。 */
+:root[data-theme="dark"] .design-stage {
+    --port-type-ink: #9cccf4;
+    --port-type-fill: #233448;
+    --port-rule: #333b45;
+    --port-note: #9daabb;
 }
 .contract-node .port-columns {
     display: flex; /* 输入靠左，输出靠右。 */
@@ -132,20 +139,35 @@
     padding-block: var(--port-padding); /* 外侧行按 geometry.node.portPadding 留白。 */
 }
 .contract-node .inputs, .contract-node .outputs {
-    display: flex; /* 每一侧各自分配行高。 */
-    flex-direction: column; /* 保留文档中的端口顺序。 */
+    display: flex;
+    flex-direction: column; /* 每一侧各自分配行高。 */
     flex: 1; /* 只有一侧有端口时占用整行。 */
-    min-width: 0; /* 长名称允许省略。 */
+    min-width: 0;
 }
 .contract-node .inputs:not(:only-child) {
-    flex: 0 0 calc((100% - var(--node-column-gap)) / 2 + var(--node-column-offset)); /* 根据两列的名称宽度差移动分界。 */
+    flex: 0 0 calc((100% - var(--node-column-gap)) / 2 + var(--node-column-offset)); /* 根据两列的名称和类型宽度差移动分界。 */
 }
 .contract-node .port-row {
-    position: relative; /* 原生 Handle 相对该行的外沿和中线定位。 */
+    --port-fields-height: calc(2 * var(--port-field-height) + var(--port-line-gap));
+    position: relative; /* 端口圆点仍以整行的垂直中心为锚点。 */
+    display: flex;
+    align-items: center;
     flex: 1 0 auto; /* 每个端口按自身文字排版，均分额外高度。 */
-    padding-block: calc((var(--port-row-height) - 2 * var(--comment-line-height)) / 2); /* 无注释时保持原来的单行端口高度。 */
-    display: flex; /* 端口文字与圆点垂直对齐。 */
-    align-items: center; /* 对齐 React Flow 的默认 50% 高度。 */
+    padding-block: calc((var(--port-row-height) - var(--port-fields-height)) / 2);
+    padding-inline: var(--port-left, 0px) var(--port-right, 0px);
+}
+.contract-node .inputs .port-row, .has-interior .port-row {
+    --port-left: calc(var(--node-inset) - var(--node-border-width));
+}
+.contract-node .outputs .port-row, .has-interior .port-row {
+    --port-right: calc(var(--node-inset) - var(--node-border-width));
+}
+[data-detail="full"] .port-row + .port-row::before {
+    content: "";
+    position: absolute;
+    inset: 0 var(--port-right, 0px) auto var(--port-left, 0px);
+    border-top: 1px solid var(--port-rule);
+    pointer-events: none;
 }
 .contract-node.no-ports .port-columns {
     padding: 0; /* 没有端口时不在正文上方插入空行。 */
@@ -153,30 +175,42 @@
 .contract-node .port-label {
     width: 100%;
     min-width: 0; /* 文字按所在列的可用宽度换行，不挤占另一列。 */
-    line-height: var(--comment-line-height); /* 名称和各行注释使用相同行距。 */
+    line-height: var(--comment-line-height);
 }
 .contract-node .outputs .port-label {
     text-align: right; /* 输出名和说明都对齐右侧端口。 */
 }
-/* 名称和类型各占固定一行，悬停和编辑时只改变配色，不移动连线。 */
+/* 输入和输出都先显示名称、再显示类型，分别向两侧接线点对齐。 */
+.port-fields {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    height: var(--port-fields-height);
+    gap: var(--port-line-gap);
+}
+.outputs .port-fields {
+    align-items: flex-end;
+}
 .port-label .port-name, .port-type select {
     display: block;
     box-sizing: border-box;
-    width: 100%;
+    field-sizing: content;
     min-width: 0;
-    height: var(--comment-line-height);
+    max-width: 100%;
+    height: var(--port-field-height);
     padding: 0;
     font: inherit;
     text-align: inherit;
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--workspace-small-radius);
     background: transparent;
     color: inherit;
     text-overflow: ellipsis;
 }
 .port-label .port-name {
+    min-width: 2ch; /* 单字母名称也有足够的点击区域。 */
     cursor: text;
-    font-weight: 500;
+    font-weight: 600;
     user-select: text;
 }
 .port-label .port-name::placeholder {
@@ -188,44 +222,43 @@
 }
 .port-label .port-type {
     position: relative;
-    width: fit-content;
+    flex: none;
     max-width: 100%;
-    color: var(--theme-color-text-muted);
+    color: var(--port-type-ink);
+    background: var(--port-type-fill);
+    border-radius: var(--workspace-small-radius);
     font-size: var(--node-detail-size);
-}
-.outputs .port-type {
-    margin-left: auto;
 }
 .port-type select {
     appearance: none;
-    field-sizing: content;
-    width: auto;
-    max-width: 100%;
-    padding-right: 14px;
+    padding-inline: 6px calc(var(--port-type-padding) - 6px);
     cursor: pointer;
+}
+.outputs .port-type :is(select, option) {
+    text-align: left; /* 下拉框仍靠右，选中值和展开选项从左侧读起。 */
 }
 .port-type svg {
     position: absolute;
-    right: 0;
+    right: 4px;
     top: 50%;
     transform: translateY(-50%);
     pointer-events: none;
 }
 .port-type:hover, .port-type:focus-within {
     color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--port-type-fill));
 }
 .port-type option {
     color: var(--theme-color-text);
     background: var(--theme-color-background);
 }
 .contract-node .port-label small {
-    display: block; /* 注释从名称下方开始。 */
+    display: block;
+    padding-top: var(--port-line-gap);
     white-space: pre-line; /* 保留手动换行，长句按列宽自动折行。 */
     overflow-wrap: anywhere; /* 长英文标识符也不越过列边界。 */
-    color: var(--theme-color-text-muted); /* 降低注释的视觉权重，保留端口名的对比度。 */
-    font-size: var(--node-detail-size); /* 两类注释共用字号。 */
+    color: var(--port-note);
+    font-size: var(--node-detail-size);
 }
 .content-measure {
     position: absolute;
@@ -259,13 +292,6 @@
     outline: var(--node-border-width) solid var(--accent); /* 用主题强调色标出当前正在编辑的正文。 */
     outline-offset: calc(-1 * var(--node-border-width)); /* 焦点框收进正文区域，不覆盖邻近端口。 */
 }
-.contract-node .inputs .port-row {
-    padding-left: calc(var(--node-inset) - var(--node-border-width)); /* 与标题起点一致。 */
-}
-.contract-node .outputs .port-row {
-    justify-content: flex-end; /* 输出名称靠近右侧端口。 */
-    padding-right: calc(var(--node-inset) - var(--node-border-width)); /* 与输入侧的留白对称。 */
-}
 .contract-node .react-flow__handle-left {
     left: calc(var(--node-border-width) / -2); /* 圆心从内容左沿移到边框中线。 */
 }
@@ -296,10 +322,6 @@
     flex: 0 0 var(--output-width); /* 输出端口与外框右侧对齐。 */
     margin-left: auto; /* 无输入时也靠右。 */
     border-left: var(--node-border-width) solid var(--theme-color-surface-border); /* 分隔输出接口与内部节点。 */
-}
-.has-interior .port-columns .port-row {
-    justify-content: center; /* 名称位于内外两个接线点之间。 */
-    padding-inline: calc(var(--node-inset) - var(--node-border-width)); /* 内外两侧都要给端口留白。 */
 }
 /* 使用 React Flow 自带的曲线和透明点击区域，随模块一起平移缩放。 */
 .design-stage .react-flow__edge {

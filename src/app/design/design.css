@@ -139,6 +139,10 @@
 .design-page :is(.design-toolbar, .property-window, .contract-node) button:enabled:hover {
     background: var(--theme-color-activity-active); /* 选中和悬停采用活动入口反馈。 */
 }
+.design-page .design-actions button[aria-pressed="true"] {
+    background: var(--theme-color-menu-hover);
+    color: var(--theme-color-accent);
+}
 .design-page button:disabled {
     color: var(--theme-color-text-muted); /* 弱化当前不能执行的操作。 */
     cursor: not-allowed; /* 提示操作受限。 */

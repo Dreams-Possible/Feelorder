@@ -13,11 +13,11 @@ import { useDesignText } from "./messages";
 interface ToolbarProps {
     trail: Module[];
     selectedModuleId?: string;
-    canInspect: boolean;
+    propertiesOpen: boolean;
     canDelete: boolean;
     onEnter: (id: string) => void;
     onAdd: () => void;
-    onProperties: () => void;
+    onToggleProperties: () => void;
     onInterfaces: () => void;
     onDelete: () => void;
 }
@@ -92,8 +92,8 @@ export function Toolbar(props: ToolbarProps) {
                     <span>{text("addModule")}</span>
                 </button>
                 <button
-                    onClick={props.onProperties}
-                    disabled={!props.canInspect}
+                    onClick={props.onToggleProperties}
+                    aria-pressed={props.propertiesOpen}
                     title={text("properties")}
                     aria-label={text("properties")}
                 >

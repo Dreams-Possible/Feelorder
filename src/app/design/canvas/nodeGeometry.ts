@@ -35,20 +35,17 @@ function textWidth(
     return width;
 }
 
-// 先为有注释的端口预留第一行，其余行由浏览器按实际列宽排版。
+// 端口名称、类型和注释依次纵排，列宽由最宽的一行决定。
 function portColumn(ports: Port[], types?: ReadonlyMap<string, DataType>) {
     let width = 0;
     let height = 0;
     for (const port of ports) {
-        width = Math.max(
-            width,
-            node.minPortWidth,
-            textWidth(port.name),
-            textWidth(types?.get(port.typeId)?.name ?? "") + node.typeArrowWidth,
-        );
+        const typeName = types?.get(port.typeId)?.name;
+        const typeWidth = typeName ? textWidth(typeName) : node.minPortWidth;
+        width = Math.max(width, node.minPortWidth, textWidth(port.name), typeWidth + node.typePadding);
         height += node.rowHeight;
         if (port.comment.trim()) {
-            height += node.commentLineHeight;
+            height += node.portLineGap + node.commentLineHeight;
             width = Math.max(
                 width,
                 textWidth(

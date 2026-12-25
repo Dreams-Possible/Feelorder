@@ -79,11 +79,14 @@ function TypeCanvas({ diagram }: { diagram: Diagram }) {
     function closeInspector() {
         setInspect(false);
     }
+    function toggleInspector() {
+        if (item) setInspect(!showPanel);
+    }
     usePropertyAction(
         typeCanvasId,
         item ? { kind: "type", id: item.id } : null,
         () => setInspect(true),
-        showPanel ? closeInspector : undefined,
+        toggleInspector,
     );
 
     const { setViewport, viewportInitialized } = useReactFlow<TypeNode>();
@@ -161,7 +164,7 @@ function TypeCanvas({ diagram }: { diagram: Diagram }) {
                         aria-pressed={showPanel}
                         title={text("properties")}
                         aria-label={text("properties")}
-                        onClick={() => setInspect(!showPanel)}
+                        onClick={toggleInspector}
                     >
                         <SlidersHorizontal size={16} />
                     </button>

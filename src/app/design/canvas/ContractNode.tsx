@@ -151,10 +151,8 @@ export function ContractNode({
                                 types={types}
                             />
                         ) : (
-                            <>
-                                <span>{port.name || text("unnamedPort")}</span>
-                                <span>{type?.name || text("unnamedType")}</span>
-                            </>
+                            // 紧凑模式仅测量注释的折行，保留名称与类型两行的高度。
+                            <div className="port-fields" />
                         )}
                         {note && <small title={note}>{note}</small>}
                     </div>
@@ -241,6 +239,9 @@ export function ContractNode({
                     "--comment-line-height": geometry.node.commentLineHeight + "px",
                     "--content-line-height": geometry.node.contentLineHeight + "px",
                     "--port-row-height": geometry.node.rowHeight + "px",
+                    "--port-field-height": geometry.node.portFieldHeight + "px",
+                    "--port-line-gap": geometry.node.portLineGap + "px",
+                    "--port-type-padding": geometry.node.typePadding + "px",
                     "--input-width": minimum.inputWidth + "px",
                     "--output-width": minimum.outputWidth + "px",
                     "--node-column-offset": minimum.columnOffset + "px",

@@ -74,10 +74,6 @@
 .type-page .design-toolbar nav button:last-child {
     font-weight: 600;
 }
-.type-page .design-actions button[aria-pressed="true"] {
-    background: var(--theme-color-menu-hover);
-    color: var(--theme-color-accent);
-}
 
 /* 层级框的标题与分支线尺寸来自同一个布局结果，隐藏注释时保持节点位置。 */
 .type-page .react-flow__node-typeCard {
