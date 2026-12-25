@@ -3,11 +3,11 @@ import { Workflow } from "lucide-react";
 
 import { registerTranslations } from "../../framework/i18n";
 import {
+    Activity,
     ContextMenu,
     Editor,
     registerMenu,
     registerStatus,
-    registerTopActivity,
 } from "../../workspace";
 import { DiagramData } from "../share/document";
 
@@ -52,7 +52,7 @@ registerMenu({
     items: editMenuItems,
 });
 
-registerTopActivity({
+Activity.register({
     id: "design",
     icon: (
         <Workflow
