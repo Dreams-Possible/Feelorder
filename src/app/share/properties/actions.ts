@@ -4,7 +4,7 @@ import { Editor, FrontWindow, type MenuItem } from "../../../workspace";
 import { DiagramData } from "../document";
 
 interface PropertyTarget {
-    kind: "module" | "edge" | "type";
+    kind: "module" | "edge" | "type" | "member";
     id: string;
 }
 

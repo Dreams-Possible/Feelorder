@@ -14,8 +14,8 @@ function TypeStatus() {
     const text = useTypeText();
     if (activeEditorId !== typeCanvasId || !file) return null;
     const { types } = file.data;
-    const top = types.filter((item) => !item.parentId).length;
-    return <span>{types.length} {text("total")} · {top} {text("top")}</span>;
+    const members = types.reduce((sum, item) => sum + item.members.length, 0);
+    return <span>{types.length} {text("total")} · {members} {text("members")}</span>;
 }
 
 Activity.register({

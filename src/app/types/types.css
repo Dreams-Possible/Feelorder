@@ -36,6 +36,10 @@
     grid-template-columns: 18px minmax(0, 1fr);
     height: 26px;
     border-radius: 4px;
+    padding-left: 22px;
+}
+.type-row:has([aria-expanded]) {
+    padding-left: 6px;
 }
 .type-row button, .type-controls button {
     display: flex;
@@ -123,22 +127,60 @@
     flex-direction: column;
     min-width: 0;
     gap: 2px;
+    flex: 1;
+    align-items: flex-start;
     line-height: 1.45;
 }
-.type-label span, .type-label small, .type-band code, .type-name span {
+.type-summary, .type-label input, .type-label textarea, .type-band code, .type-name span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.type-label span {
+.type-summary {
+    font-weight: 600;
+    line-height: 1.2;
+}
+.type-label input, .type-label textarea {
+    display: block;
+    box-sizing: border-box;
+    field-sizing: content;
+    background: transparent;
+    min-width: 2ch;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    border: none;
+    border-radius: 2px;
+    resize: none;
+    font-family: inherit;
+    line-height: 1.35;
+    user-select: text;
+}
+.type-label :is(input, textarea):is(:hover, :focus) {
+    background: var(--theme-color-background);
+    box-shadow: 0 0 0 1px var(--type-stroke);
+}
+.type-label :is(input, textarea):focus {
+    width: 100%;
+    outline: 1px solid var(--theme-color-accent);
+    outline-offset: 1px;
+}
+.type-label input::placeholder {
+    color: var(--type-text);
+}
+.type-card[data-selected="true"] .type-label input::placeholder, .type-label textarea::placeholder {
+    color: var(--type-mid);
+}
+.type-name-field {
     font-size: 17px;
     font-weight: 500;
 }
-.type-card[data-parent="true"] .type-label span {
+.type-card[data-parent="true"] .type-name-field {
     font-weight: 600;
     font-size: 18px;
 }
-.type-card[data-root="true"][data-parent="true"] .type-label span {
+.type-card[data-root="true"][data-parent="true"] .type-name-field {
     font-size: 19px;
 }
 .type-band code {
@@ -158,11 +200,12 @@
     color: var(--type-mid);
     white-space: nowrap;
 }
-.type-label small {
+.type-label .type-comment-field {
+    height: 18px;
     font-size: 13px;
     color: var(--type-mid);
 }
-.type-page[data-detailed="false"] .type-label small {
+.type-page[data-detailed="false"] .type-card[data-selected="false"] .type-comment-field {
     display: none;
 }
 .type-lines {
@@ -216,7 +259,7 @@
     line-height: 1.45;
     font-size: 14px;
 }
-.type-form input {
+.type-form input, .type-form select {
     margin-top: 6px;
     height: 35px;
 }
@@ -280,4 +323,47 @@
 }
 .type-fields dt, .type-form small {
     color: var(--type-mid);
+}
+
+.type-form textarea {
+    display: block;
+    margin-top: 6px;
+    resize: vertical;
+}
+.type-member-add {
+    position: relative;
+    display: flex;
+    align-items: center;
+    color: var(--accent);
+    border-radius: var(--workspace-small-radius);
+}
+.type-member-add svg {
+    position: absolute;
+    pointer-events: none;
+}
+.type-member-add svg:first-child { left: 6px; }
+.type-member-add svg:last-child { right: 5px; }
+.type-member-add select {
+    appearance: none;
+    font: inherit;
+    field-sizing: content;
+    border: none;
+    border-radius: inherit;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    padding: 4px 24px 4px 26px;
+}
+.type-member-add select:enabled:hover {
+    background: var(--theme-color-menu-hover);
+}
+.type-member-add option {
+    background: var(--theme-color-menu);
+    color: var(--theme-color-menu-text);
+}
+.type-member-add:has(select:disabled) {
+    color: var(--theme-color-text-muted);
+}
+.type-member-add select:disabled {
+    cursor: not-allowed;
 }

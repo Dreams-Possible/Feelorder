@@ -4,7 +4,10 @@ import type { Destination } from "../share/navigation";
 
 export interface Match {
     target: Destination;
-    field: "name" | "comment" | "content" | "input" | "output" | "inputComment" | "outputComment";
+    field:
+        | "name" | "comment" | "content"
+        | "input" | "output" | "inputComment" | "outputComment"
+        | "memberName" | "memberComment";
     line: number;
     before: string;
     found: string;
@@ -66,10 +69,17 @@ export function searchDocument(
         }
         if (group.matches.length) groups.push(group);
     }
+    // 只遍历定义与直属成员，避免同一个声明在画布的每个展开位置重复命中。
     for (const type of types) {
         const target = { kind: "type", id: type.id } as const;
         const group: Group = { ...target, matches: [] };
         find(group, target, "name", type.name);
+        find(group, target, "comment", type.comment);
+        for (const [index, member] of type.members.entries()) {
+            const reference = { kind: "member", typeId: type.id, index } as const;
+            find(group, reference, "memberName", member.name);
+            find(group, reference, "memberComment", member.comment);
+        }
         if (group.matches.length) groups.push(group);
     }
     for (const link of connections) {

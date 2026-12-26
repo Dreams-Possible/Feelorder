@@ -24,7 +24,7 @@ function SearchForm({ fileId, diagram }: { fileId: number; diagram: Diagram }) {
         [modules, types, connections, query],
     );
     const moduleIndex = useMemo(() => indexHierarchy(modules), [modules]);
-    const typeIndex = useMemo(() => indexHierarchy(types), [types]);
+    const typeNames = useMemo(() => new Map(types.map((type) => [type.id, type.name])), [types]);
     const links = useMemo(() => new Map(connections.map((link) => [link.id, link])), [connections]);
 
     function change(value: string) {
@@ -35,7 +35,9 @@ function SearchForm({ fileId, diagram }: { fileId: number; diagram: Diagram }) {
 
     function renderMatch(match: Match) {
         const { target, field, line, before, found, after } = match;
-        const key = [target.kind, target.kind === "port" ? target.moduleId : "", target.id, field, line].join(":");
+        const key = target.kind === "member"
+            ? [target.kind, target.typeId, target.index, field, line].join(":")
+            : [target.kind, target.kind === "port" ? target.moduleId : "", target.id, field, line].join(":");
         function locate() {
             setSelected(key);
             navigate(target, fileId);
@@ -51,8 +53,9 @@ function SearchForm({ fileId, diagram }: { fileId: number; diagram: Diagram }) {
     function renderGroup({ kind, id, matches }: Group) {
         const Icon = kind === "module" ? Box : kind === "type" ? Shapes : Cable;
         const link = kind === "connection" ? links.get(id) : undefined;
-        const trail = kind === "type" ? pathTo(typeIndex, id) : pathTo(moduleIndex, link?.scopeId ?? id);
-        const names = trail.map((item) => item.name || text("unnamed"));
+        const names = kind === "type"
+            ? [typeNames.get(id) || text("unnamed")]
+            : pathTo(moduleIndex, link?.scopeId ?? id).map((item) => item.name || text("unnamed"));
         let title;
         if (link) {
             const source = moduleIndex.byId.get(link.from.moduleId)?.name || text("unnamed");

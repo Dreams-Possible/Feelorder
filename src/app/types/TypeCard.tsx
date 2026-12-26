@@ -4,6 +4,9 @@ import type { Node, NodeProps } from "@xyflow/react";
 import { Box, Boxes, Link2 } from "lucide-react";
 import { defaultTypeColor } from "../share/properties/colors";
 import type { TypeBox } from "./layout";
+import { useTextEdit } from "../share/properties/useTextEdit";
+import { selectType } from "./navigation";
+import { replaceMember, replaceType } from "./operations";
 import { useTypeText } from "./messages";
 
 export function typeStyle(color: string) {
@@ -38,7 +41,7 @@ function Branches({ box }: { box: TypeBox }) {
                     d = `M${stem} ${y} H${x}`;
                 }
                 return (
-                    <g key={child.type.id}>
+                    <g key={i}>
                         <path d={d} />
                         <circle cx={x} cy={y} r={2.5} />
                     </g>
@@ -48,15 +51,71 @@ function Branches({ box }: { box: TypeBox }) {
     );
 }
 
-export type TypeNode = Node<{ box: TypeBox; root: boolean; count: number }, "typeCard">;
+export type TypeNode = Node<{ box: TypeBox; root: boolean; count: number; compact: boolean }, "typeCard">;
 
-export function TypeCard({ data, selected }: NodeProps<TypeNode>) {
+// 只修改当前声明。不同展开路径若指向同一声明，会同时读到新的别名和注释。
+function CardText({ id, box, selected }: { id: string; box: TypeBox; selected: boolean }) {
     const text = useTypeText();
-    const { box, root, count } = data;
+    const { handleFocus, handleBlur } = useTextEdit();
+    const { type, reference } = box;
+    const member = reference?.owner.members[reference.index];
+    const item = member ?? type;
+    const typeName = type.name || text("unnamed");
+
+    function change(field: "name" | "comment", value: string) {
+        if (member && reference) {
+            replaceMember(reference.owner.id, reference.index, { ...member, [field]: value }, value);
+        } else {
+            replaceType({ ...type, [field]: value }, value);
+        }
+    }
+
+    return (
+        <>
+            <div
+                className="type-label"
+                onFocus={(event) => {
+                    selectType(id);
+                    handleFocus(event);
+                }}
+                onBlur={handleBlur}
+            >
+                <input
+                    className="type-name-field nodrag nopan"
+                    aria-label={text(member ? "alias" : "name")}
+                    value={item.name}
+                    placeholder={member && selected ? text("alias") : typeName}
+                    title={item.name || typeName}
+                    spellCheck={false}
+                    onChange={({ target }) => change("name", target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+                    }}
+                />
+                {(selected || item.comment) && (
+                    <textarea
+                        className="type-comment-field nodrag nopan"
+                        aria-label={text(member ? "memberComment" : "comment")}
+                        placeholder={text(member ? "memberComment" : "comment")}
+                        title={item.comment}
+                        value={item.comment}
+                        rows={1}
+                        spellCheck={false}
+                        onChange={({ target }) => change("comment", target.value)}
+                    />
+                )}
+            </div>
+            {member && (member.name || selected) && <code title={typeName}>{typeName}</code>}
+        </>
+    );
+}
+
+export function TypeCard({ id, data, selected }: NodeProps<TypeNode>) {
+    const text = useTypeText();
+    const { box, root, count, compact } = data;
     const { type, children, heading } = box;
-    const { alias, comment } = type.extensions;
     const parent = children.length > 0;
-    const name = type.name || text("unnamed");
+    const member = box.reference?.owner.members[box.reference.index];
     return (
         <div
             className="type-card"
@@ -67,15 +126,16 @@ export function TypeCard({ data, selected }: NodeProps<TypeNode>) {
         >
             {parent && <Branches box={box} />}
             <div className="type-band" style={{ height: parent ? heading : "100%" }}>
-                <TypeIcon parent={parent} size={parent ? 21 : 19} />
-                <div className="type-label">
-                    <span title={name}>{name}</span>
-                    {!parent && typeof comment === "string" && comment && (
-                        <small title={comment}>{comment}</small>
-                    )}
-                </div>
-                {typeof alias === "string" && alias && <code title={alias}>{alias}</code>}
-                {root && parent && box.width > 410 && (
+                <TypeIcon parent={type.members.length > 0} size={parent ? 21 : 19} />
+                {compact ? (
+                    <span className="type-summary">{member?.name || type.name || text("unnamed")}</span>
+                ) : (
+                    <CardText id={id} box={box} selected={selected} />
+                )}
+                {!compact && !parent && type.members.length > 0 && (
+                    <span className="type-refs">{type.members.length} {text("members")}</span>
+                )}
+                {!compact && root && parent && box.width > 410 && (
                     <span className="type-refs"><Link2 size={16} />{count} {text("used")}</span>
                 )}
             </div>

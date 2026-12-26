@@ -8,12 +8,20 @@ interface Extensions {
     [key: string]: JsonValue;
 }
 
-// parentId 只表示包含关系，端口始终按引用的类型编号匹配。
+// 成员的 id 直接引用类型定义。多次引用同一类型时，各自保留别名和注释。
+export interface TypeMember {
+    id: string;
+    name: string;
+    comment: string;
+}
+
+// 所有类型平铺保存，按 members 的顺序组合其他类型。
 export interface DataType {
     id: string;
-    parentId: string;
     name: string;
+    comment: string;
     color: string;
+    members: TypeMember[];
     extensions: Extensions;
 }
 

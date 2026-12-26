@@ -1,24 +1,22 @@
-// 类型属性复用模块的浮窗、颜色取值和 JSON 草稿编辑。普通输入失焦后记一次历史。
+// 类型定义和成员引用分别编辑。编辑引用不改动目标类型，编辑共享定义则更新所有展开位置。
 import type { DataType } from "../share/document";
 import { Color, Extensions } from "../share/properties/Fields";
 import { defaultTypeColor } from "../share/properties/colors";
 import { useTextEdit } from "../share/properties/useTextEdit";
 import { useTypeText } from "./messages";
-import { deleteType, replaceType } from "./operations";
+import { deleteMember, deleteType, replaceMember, replaceType } from "./operations";
 import { TypeIcon, typeStyle } from "./TypeCard";
 
 interface TypeFormProps {
     item: DataType;
-    parent?: DataType;
-    hasChildren: boolean;
-    count: number;
+    memberCount: number;
+    portCount: number;
 }
 
-export function TypeForm({ item, parent, hasChildren, count }: TypeFormProps) {
+export function TypeForm({ item, memberCount, portCount }: TypeFormProps) {
     const text = useTypeText();
     const { handleFocus, handleBlur } = useTextEdit();
-    const color = item.color || defaultTypeColor;
-    const reason = count ? text("inUse") : hasChildren ? text("hasChildren") : "";
+    const reason = portCount || memberCount ? text("inUse") : "";
     const fields = Object.entries(item.extensions);
 
     return (
@@ -30,21 +28,22 @@ export function TypeForm({ item, parent, hasChildren, count }: TypeFormProps) {
                     onChange={({ target }) => replaceType({ ...item, name: target.value }, target.value)}
                 />
             </label>
+            <label>
+                {text("comment")}
+                <textarea
+                    rows={3}
+                    value={item.comment}
+                    onChange={({ target }) => replaceType({ ...item, comment: target.value }, target.value)}
+                />
+            </label>
             <Color
                 label={text("color")}
-                value={color}
+                value={item.color || defaultTypeColor}
                 showHex
                 onChange={(color) => replaceType({ ...item, color })}
             />
-            <p className="type-attribute">
-                {text("parent")}
-                {parent ? (
-                    <span style={typeStyle(parent.color)}>
-                        <TypeIcon parent />{parent.name || text("unnamed")}
-                    </span>
-                ) : <span>{text("root")}</span>}
-            </p>
-            <p className="type-attribute">{text("usage")}<span>{count}</span></p>
+            <p className="type-attribute">{text("usage")}<span>{portCount}</span></p>
+            <p className="type-attribute">{text("references")}<span>{memberCount}</span></p>
             <details>
                 <summary>{text("id")}</summary>
                 <code>{item.id}</code>
@@ -72,6 +71,55 @@ export function TypeForm({ item, parent, hasChildren, count }: TypeFormProps) {
                 {text("remove")}
             </button>
             {reason && <small>{reason}</small>}
+        </div>
+    );
+}
+
+interface MemberFormProps {
+    owner: DataType;
+    index: number;
+    options: DataType[];
+}
+
+export function MemberForm({ owner, index, options }: MemberFormProps) {
+    const text = useTypeText();
+    const { handleFocus, handleBlur } = useTextEdit();
+    const member = owner.members[index];
+    return (
+        <div className="type-form" onFocus={handleFocus} onBlur={handleBlur}>
+            <p className="type-attribute">
+                {text("owner")}
+                <span style={typeStyle(owner.color)}>
+                    <TypeIcon parent />{owner.name || text("unnamed")}
+                </span>
+            </p>
+            <label>
+                {text("alias")}
+                <input
+                    value={member.name}
+                    onChange={({ target }) => replaceMember(owner.id, index, { ...member, name: target.value }, target.value)}
+                />
+            </label>
+            <label>
+                {text("reference")}
+                <select
+                    value={member.id}
+                    onChange={({ target }) => replaceMember(owner.id, index, { ...member, id: target.value })}
+                >
+                    {options.map((type) => <option key={type.id} value={type.id}>{type.name || text("unnamed")}</option>)}
+                </select>
+            </label>
+            <label>
+                {text("memberComment")}
+                <textarea
+                    rows={3}
+                    value={member.comment}
+                    onChange={({ target }) => replaceMember(owner.id, index, { ...member, comment: target.value }, target.value)}
+                />
+            </label>
+            <button className="design-danger" onClick={() => deleteMember(owner.id, index)}>
+                {text("removeMember")}
+            </button>
         </div>
     );
 }

@@ -9,7 +9,11 @@ export type DesignTarget =
     | { kind: "port"; moduleId: string; id: string }
     | { kind: "connection"; id: string };
 
-export type Destination = DesignTarget | { kind: "type"; id: string };
+// 成员没有独立编号。所属类型和声明下标共同确定这一次引用。
+export type Destination =
+    | DesignTarget
+    | { kind: "type"; id: string }
+    | { kind: "member"; typeId: string; index: number };
 
 interface Request {
     fileId: number;
@@ -34,7 +38,7 @@ function publish(request?: Request) {
 export function navigate(target: Destination, fileId?: number) {
     const file = DiagramData.read();
     if (!file || (fileId !== undefined && file.id !== fileId)) return;
-    const editorId = target.kind === "type" ? typeCanvasId : moduleCanvasId;
+    const editorId = target.kind === "type" || target.kind === "member" ? typeCanvasId : moduleCanvasId;
     Editor.open(editorId);
     publish({ fileId: file.id, editorId, target });
 }

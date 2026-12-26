@@ -1,5 +1,6 @@
 // 先检查文档字段，再检查图中各对象的引用关系。打开和保存共用相同规则。
 import type {
+    DataType,
     Diagram,
     Module,
 } from "./model";
@@ -64,14 +65,13 @@ function checkFormat(diagram: Diagram) {
     }
     for (const [index, type] of diagram.types.entries()) {
         const path = `types.json.types[${index}]`;
-        checkFields(
-            type,
-            path,
-            "id",
-            "parentId",
-            "name",
-            "color",
-        );
+        checkFields(type, path, "id", "name", "comment", "color");
+        if (!Array.isArray(type.members)) {
+            throw new Error(`${path}.members 应为数组`);
+        }
+        for (const [offset, member] of type.members.entries()) {
+            checkFields(member, `${path}.members[${offset}]`, "id", "name", "comment");
+        }
         checkFields(
             type.extensions,
             `${path}.extensions`,
@@ -161,12 +161,8 @@ function checkFormat(diagram: Diagram) {
     }
 }
 
-// 类型和模块各自形成一组树，允许子项先出现。沿父级迭代检查，复用已验证的父链。
-function checkHierarchy<T extends { id: string; parentId: string }>(
-    items: T[],
-    name: "modules" | "types",
-) {
-    const path = `${name}.json.${name}`;
+// 先登记全部定义，允许引用排在后面的对象。只有定义的标识需要去重。
+function indexDefinitions<T extends { id: string }>(items: T[], path: string) {
     const byId = new Map<string, T>();
     for (const [index, item] of items.entries()) {
         if (byId.has(item.id)) {
@@ -174,6 +170,47 @@ function checkHierarchy<T extends { id: string; parentId: string }>(
         }
         byId.set(item.id, item);
     }
+    return byId;
+}
+
+// 成员可以重复引用或共享同一类型。只有指回当前路径的引用才构成环。
+// 显式栈保存每个类型下一条待查的引用，避免深层递归和重复展开已检查的分支。
+function checkTypeReferences(types: DataType[]) {
+    const byId = indexDefinitions(types, "types.json.types");
+    const state = new Map<string, "visiting" | "done">();
+    for (const type of types) {
+        if (state.has(type.id)) continue;
+        const stack = [{ type, next: 0 }];
+        state.set(type.id, "visiting");
+        while (stack.length) {
+            const frame = stack[stack.length - 1];
+            if (frame.next === frame.type.members.length) {
+                state.set(frame.type.id, "done");
+                stack.pop();
+                continue;
+            }
+
+            const offset = frame.next++;
+            const id = frame.type.members[offset].id;
+            const status = state.get(id);
+            if (status === "done") continue;
+            const target = byId.get(id);
+            if (!target || status === "visiting") {
+                const path = `types.json.types[${types.indexOf(frame.type)}].members[${offset}].id`;
+                if (!target) throw new Error(`${path} 引用了不存在的类型 ${id}`);
+                throw new Error(`${path} 存在循环引用`);
+            }
+            state.set(id, "visiting");
+            stack.push({ type: target, next: 0 });
+        }
+    }
+    return byId;
+}
+
+// 每个模块只有一个父级，沿父链向上检查即可。
+function checkModuleHierarchy(items: Module[]) {
+    const path = "modules.json.modules";
+    const byId = indexDefinitions(items, path);
     const checked = new Set<string>();
     for (const item of items) {
         if (!item.parentId || checked.has(item.id)) continue;
@@ -259,8 +296,8 @@ function checkLayout(
 // 文档结构完整后，再检查层级、端口类型、连接和位置。
 export function validate(diagram: Diagram) {
     checkFormat(diagram);
-    const types = checkHierarchy(diagram.types, "types");
-    const modules = checkHierarchy(diagram.modules, "modules");
+    const types = checkTypeReferences(diagram.types);
+    const modules = checkModuleHierarchy(diagram.modules);
     for (const [index, module] of diagram.modules.entries()) {
         const path = `modules.json.modules[${index}]`;
         const ids = new Set<string>();

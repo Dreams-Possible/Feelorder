@@ -1,4 +1,4 @@
-// 模块和类型都平铺存储。只按各自的 parentId 建索引，不要求父项先出现。
+// 模块平铺存储，按 parentId 建索引，不要求父项先出现。
 interface Entry {
     id: string;
     parentId: string;

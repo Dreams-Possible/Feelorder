@@ -1,12 +1,15 @@
-// 活动栏和编辑器的生命周期独立。只在当前文件内共享选区和定位请求。
+// 画布用“根类型 ID/成员下标/…”区分同一声明的不同展开位置。路径只属于当前视图。
 import { useSyncExternalStore } from "react";
-import { DiagramData } from "../share/document";
-import { typePath, type TypeIndex } from "./hierarchy";
+import { DiagramData, type DataType } from "../share/document";
+
+interface Step {
+    id: string;
+    from: string;
+}
 
 interface View {
-    path: string[];
+    path: Step[];
     selected: string;
-    // 主动定位与普通选中分开，避免每次改名、拖动画布时自动居中。
     reveal?: { id: string };
 }
 
@@ -27,38 +30,70 @@ export function useTypeView() {
     return useSyncExternalStore(subscribe, () => view);
 }
 
-export function enterType(index: TypeIndex, id: string, selected = id) {
-    publish({ path: typePath(index, id), selected, reveal: { id: "" } });
+export function selectType(selected: string) {
+    if (view.selected !== selected) publish({ ...view, selected });
 }
 
-// 从树中选到当前层级以外的类型时回到总览定位。画布单击只改变选区。
-export function selectType(id: string) {
-    publish({ ...view, selected: id });
+// 从侧栏、端口和搜索进入总览定位。添加成员时留在当前类型内。
+export function revealType(id: string, inScope = false) {
+    publish({ path: inScope ? view.path : [], selected: id, reveal: { id } });
 }
 
-export function revealType(id: string, index?: TypeIndex) {
-    const scope = view.path[view.path.length - 1];
-    const outside = index && scope && !typePath(index, id).includes(scope);
-    publish({
-        path: outside ? [] : view.path,
-        selected: id,
-        reveal: { id },
-    });
+export function enterType(id: string, from: string) {
+    if (view.path[view.path.length - 1]?.id === id) return;
+    publish({ path: [...view.path, { id, from }], selected: id, reveal: { id: "" } });
 }
 
-// 删除、撤销或切换文件后不能继续操作已经不存在的对象。
+// 无唯一父级。按实际进入路径返回，并选中当时双击的那张卡片。
+export function returnTo(depth: number) {
+    const selected = view.path[depth]?.from ?? "";
+    publish({ path: view.path.slice(0, depth), selected, reveal: { id: selected } });
+}
+
+// 增删或撤销会改变后续成员的下标。按不可变对象的身份找回原声明，不能误选同名的邻项。
+function remap(
+    key: string,
+    before: Map<string, DataType>,
+    after: Map<string, DataType>,
+) {
+    const [root, ...steps] = key.split("/");
+    if (!after.has(root)) return;
+    let id = root;
+    let path = root;
+    for (const [level, step] of steps.entries()) {
+        const old = before.get(id)?.members;
+        const next = after.get(id)?.members;
+        const slot = Number(step);
+        if (!old?.[slot] || !next) return;
+        const index = old.length === next.length ? slot : next.indexOf(old[slot]);
+        if (index < 0) return;
+        path += "/" + index;
+        id = next[index].id;
+        if (id !== old[slot].id && level < steps.length - 1) return;
+    }
+    return { key: path, id };
+}
+
 let file = DiagramData.read();
 DiagramData.subscribe(() => {
     const previous = file;
     file = DiagramData.read();
     if (previous?.id !== file?.id) {
         publish({ path: [], selected: "" });
-    } else if (file && (view.path.length || view.selected) && previous?.data.types !== file.data.types) {
-        const ids = new Set(file.data.types.map((type) => type.id));
-        const path = view.path.filter((id) => ids.has(id));
-        const selected = ids.has(view.selected) ? view.selected : "";
-        if (path.length !== view.path.length || selected !== view.selected) {
-            publish({ path, selected, reveal: { id: "" } });
-        }
+        return;
+    }
+    if (!file || !previous || file.data.types === previous.data.types || (!view.path.length && !view.selected)) return;
+    const before = new Map(previous.data.types.map((item) => [item.id, item]));
+    const after = new Map(file.data.types.map((item) => [item.id, item]));
+    const path: Step[] = [];
+    for (const step of view.path) {
+        const target = remap(step.from, before, after);
+        if (target?.id !== step.id) break;
+        path.push({ id: step.id, from: target.key });
+    }
+    const lostScope = path.length !== view.path.length;
+    const selected = lostScope ? "" : remap(view.selected, before, after)?.key ?? "";
+    if (lostScope || selected !== view.selected || path.some((step, i) => step.from !== view.path[i].from)) {
+        publish({ path, selected, reveal: lostScope ? { id: "" } : undefined });
     }
 });

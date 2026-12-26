@@ -198,7 +198,7 @@ function Page(props: {
 
     // 先切到目标所在层。端口编号只在模块内唯一，连线则按自身作用域定位。
     useNavigation(moduleCanvasId, (target) => {
-        if (target.kind === "type") return;
+        if (target.kind === "type" || target.kind === "member") return;
         if (target.kind === "connection") {
             const link = diagram.connections.find((item) => item.id === target.id);
             if (!link) return;
